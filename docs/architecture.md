@@ -119,3 +119,7 @@ Owner transfer có control theo sender để Cancel, đi qua cây Drive và chuy
 ## Auto-update
 
 Updater riêng ở `src/appUpdater.js`, dùng Ed25519 + SHA-256, ZIP đầy đủ, helper ngoài app để backup/swap/relaunch. Public key/helpers được packager copy vào Resources; private key ngoài repo. Chi tiết, setup CI và giới hạn test: [auto-update.md](auto-update.md). Không dùng Squirrel.Mac; không cần Apple certificate.
+
+### Personal spreadsheet execution
+
+`workspace-process-personal-queue` invokes Apps Script `scripts.run` using the current user's access token and build-time `APPS_SCRIPT_DEPLOYMENT_ID`. `processPersonalClosureQueue` validates target/job IDs, acquires a user lock and calls the shared queue worker for a bounded 25-second pass. The existing trigger retains its script lock, template property and 240-second pass. Both paths share image placement and cancellation checks. The renderer polls progress and drives API passes only in personal mode. Clear/copy/create/upload actions use the selected target; changing targets resets loaded GIF rows.

@@ -66,6 +66,10 @@ const state = {
     useUi: true,
     uiFolder: localStorage.getItem("closure-ui-folder") || "_UI_EN",
     sourceFolderUrl: localStorage.getItem("closure-source-folder-url") || "",
+    sheetMode: localStorage.getItem("closure-sheet-mode") === "personal" ? "personal" : "original",
+    personalSheetUrl: localStorage.getItem("closure-personal-sheet-url") || "",
+    originalSheetUrl: "",
+    personalSheetConfigured: false,
     sheetUrl: "",
     catalog: null,
     sheet: null,
@@ -298,6 +302,11 @@ async function waitForUploadQueue(jobId, total, spreadsheetId, tabLabel = "") {
   let lastProgressAt = startedAt;
   while (Date.now() - startedAt < timeoutMs) {
     if (w.catalogOperation && w.catalogCancelled) throw new Error("Đã huỷ Create / Update Sheet.");
+    if (w.sheetMode === "personal") {
+      const processed = await window.spinePreview.processPersonalQueue(spreadsheetId, jobId);
+      if (!processed?.ok) throw new Error(processed?.error || "Không xử lý được ảnh trên Sheet riêng.");
+      if (w.catalogCancelled) throw new Error("Đã huỷ upload.");
+    }
     const result = await window.spinePreview.queueStatus(jobId, spreadsheetId);
     if (!result?.ok) throw new Error(result?.error || "Không đọc được upload queue.");
     const completed = result.done + result.error;
@@ -479,18 +488,84 @@ app.addEventListener("click", async (event) => {
   if (!link) return;
   event.preventDefault();
   try {
-    await window.spinePreview.openSheetLink(link.href.trim());
+    const url = link.hasAttribute('data-sheet-quick-link')
+      ? String(app.querySelector('[data-workspace="sheetUrl"]')?.value ?? state.workspace.sheetUrl).trim()
+      : link.href.trim();
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' || parsed.hostname !== 'docs.google.com' || !/^\/spreadsheets\/d\/[\w-]+/.test(parsed.pathname)) throw new Error('Link Google Sheet không hợp lệ.');
+    if (link.hasAttribute('data-sheet-quick-link')) {
+      link.href = url;
+      if (state.workspace.sheetUrl !== url) setWorkspaceSheetTarget(url);
+    }
+    await window.spinePreview.openSheetLink(url);
   } catch (error) {
     state.workspace.error = "Không mở được trình duyệt. Đóng app và chạy lại npm start để cập nhật chức năng mở link.";
     render();
   }
 });
 
+let sheetInfoTimer;
+let sheetInfoRevision = 0;
+let sheetInfoCheckedAt = 0;
+function sheetLastEditLabel() {
+  const info = state.workspace.sheetLastEdit;
+  if (!info) return '';
+  if (info.loading) return 'Đang đọc thông tin chỉnh sửa…';
+  if (info.unavailable) return `Chưa đọc được thông tin chỉnh sửa.${info.error ? ` ${info.error}` : ''}`;
+  const editor = info.lastEditor;
+  const who = editor?.displayName || editor?.emailAddress || 'Không rõ người sửa';
+  const email = editor?.displayName && editor?.emailAddress ? ` (${editor.emailAddress})` : '';
+  const date = new Date(info.modifiedTime);
+  const when = info.modifiedTime && Number.isFinite(date.getTime()) ? ` · ${date.toLocaleString('vi-VN')}` : '';
+  return `Sửa gần nhất: ${who}${email}${when}`;
+}
+function refreshSheetLastEdit(force = false) {
+  clearTimeout(sheetInfoTimer);
+  const revision = ++sheetInfoRevision;
+  const url = state.workspace.sheetUrl;
+  const user = state.google.user?.email;
+  if (!state.google.signedIn || !/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(url)) {
+    state.workspace.sheetLastEdit = null;
+    const label = app.querySelector('[data-sheet-last-edit]');
+    if (label) label.textContent = '';
+    return;
+  }
+  if (!force && state.workspace.sheetLastEdit && !state.workspace.sheetLastEdit.loading && Date.now() - sheetInfoCheckedAt < 30000) return;
+  state.workspace.sheetLastEdit = { loading: true };
+  const label = app.querySelector('[data-sheet-last-edit]');
+  if (label) label.textContent = sheetLastEditLabel();
+  sheetInfoTimer = setTimeout(async () => {
+    let result;
+    try {
+      if (typeof window.spinePreview.sheetLastEdit !== 'function') throw new Error('Khởi động lại npm start để nạp chức năng đọc thông tin Sheet.');
+      result = await window.spinePreview.sheetLastEdit(url);
+    } catch (error) {
+      const message = error.message || String(error);
+      result = { ok:false, error: /No handler registered|sheetLastEdit is not a function/.test(message) ? 'Khởi động lại npm start để nạp chức năng đọc thông tin Sheet.' : message };
+    }
+    if (revision !== sheetInfoRevision || state.workspace.sheetUrl !== url || state.google.user?.email !== user || !state.google.signedIn) return;
+    state.workspace.sheetLastEdit = result?.ok ? result : { unavailable: true, error:result?.error || 'Google không trả được dữ liệu.' };
+    sheetInfoCheckedAt = Date.now();
+    const current = app.querySelector('[data-sheet-last-edit]');
+    if (current) current.textContent = sheetLastEditLabel();
+  }, 500);
+}
+window.addEventListener('focus', () => {
+  if (['catalog', 'upload'].includes(state.module)) refreshSheetLastEdit();
+});
+function setWorkspaceSheetTarget(value) {
+  const w = state.workspace;
+  w.sheetUrl = String(value || '').trim();
+  const sheetId = url => String(url || '').match(/\/spreadsheets\/d\/([\w-]+)/)?.[1];
+  w.sheetMode = sheetId(w.sheetUrl) && sheetId(w.sheetUrl) === sheetId(w.originalSheetUrl) ? 'original' : 'personal';
+  w.sheet = null; w.uploadRows = []; w.error = ''; w.message = '';
+  localStorage.setItem('closure-sheet-url', w.sheetUrl);
+  w.sheetLastEdit = null;
+  refreshSheetLastEdit(true);
+}
 function workspaceSettings() {
   const w = state.workspace;
-  const sheetUrl = String(w.sheetUrl || "").trim();
-  const url = /^https:\/\/docs\.google\.com\/spreadsheets\//.test(sheetUrl) ? sheetUrl : "";
-  return `<section class="workspace-settings"><div class="sheet-link-field"><span>Closure Sheet URL</span>${state.module === "catalog" ? `<p class="sheet-workflow-hint">Đây là sheet gốc. Trước khi ghi data vào sheet, nên bấm <strong>Clear all data</strong>. Sau khi tạo sheet, bấm <strong>Make a copy</strong> để tạo một sheet mới dùng cho closure.</p>` : ""}${url ? `<a class="closure-sheet-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)} <b aria-hidden="true">↗</b></a>` : `<p>Closure Sheet chưa được cấu hình trong bản build</p>`}</div></section>`;
+  return `<section class="workspace-settings"><div class="sheet-link-field"><label for="closure-sheet-url">Closure Sheet URL</label><p class="sheet-workflow-hint">Nhập link Sheet mà tài khoản đang đăng nhập có quyền chỉnh sửa.</p><div class="catalog-source-path"><input id="closure-sheet-url" aria-label="Link Google Sheet" data-workspace="sheetUrl" value="${esc(w.sheetUrl)}" placeholder="https://docs.google.com/spreadsheets/d/…/edit" ${w.busy?'disabled':''}><button class="copy-sheet-action" data-do="reset-sheet-target" ${w.busy || !w.originalSheetUrl?'disabled':''}>Về Sheet gốc</button></div><a class="closure-sheet-link" data-sheet-quick-link href="${/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(w.sheetUrl) ? esc(w.sheetUrl) : '#'}" target="_blank" rel="noopener noreferrer" ${/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(w.sheetUrl) ? '' : 'hidden'}>Mở Sheet ↗</a><p class="sheet-last-edit" data-sheet-last-edit role="status">${esc(sheetLastEditLabel())}</p><p class="notice error" data-personal-sheet-warning ${w.sheetMode !== 'personal' || w.personalSheetConfigured?'hidden':''}>Bản build chưa cấu hình dịch vụ upload cho Sheet này.</p></div></section>`;
 }
 
 const fontLab = createFontLab({app,nav:appNav,esc,isActive:()=>state.module === "font"});
@@ -603,7 +678,7 @@ window.spinePreview.onCatalogScanProgress?.((message) => {
 function renderCatalog() {
   const w = state.workspace;
   const catalog = w.catalog;
-  const sheetConfigured = state.google.signedIn && w.sheetUrl;
+  const sheetConfigured = state.google.signedIn && w.sheetUrl && (w.sheetMode !== "personal" || w.personalSheetConfigured);
   const actions = `<div class="module-actions"><button class="danger-action" data-do="clear-catalog" ${!sheetConfigured || w.busy ? "disabled" : ""}>Clear all data</button><button class="copy-sheet-action" data-do="copy-sheet" ${!w.sheetUrl || w.busy ? "disabled" : ""}>Make a copy ↗</button></div>`;
   const hasSource = w.useUi && Boolean(w.sourceFolderUrl.trim());
   const sourceCard = hasSource ? `<article><header><div><b>SOURCE</b><span>Source PSD / Spine</span></div><div class="catalog-tab-actions"><strong>10</strong><button data-do="upload-source-tab" ${!sheetConfigured || w.busy ? "disabled" : ""}>Upload</button></div></header><ol><li><span>PSD</span><small>7 dòng</small></li><li><span>SPINE</span><small>3 dòng</small></li></ol></article>` : "";
@@ -621,7 +696,7 @@ function renderUpload() {
   const rows = w.uploadRows.length
     ? `<div class="upload-head"><span>#</span><span>Animation item</span><span>GIF file</span></div>${w.uploadRows.map((row, index) => `<div class="upload-row ${row.status || ""}" data-upload-index="${index}"><span>${esc(row.index)}</span><div><b>${esc(row.name)}</b><small>${esc(row.sheetName || sheet.selected)} · Row ${row.rowNumber} · Demo ${esc(row.demoCell || `C${row.rowNumber}`)}</small></div><button class="file-drop ${row.file ? "has-file" : ""}" data-do="pick-upload-file"><input type="file" accept="image/gif" data-upload-file="${index}"><strong>${row.file ? esc(row.file.name) : "Drop GIF or choose file"}</strong><span>${row.status === "done" ? "Uploaded" : row.status === "uploading" ? "Queued / uploading…" : row.status === "failed" ? "Failed" : row.file ? `✓ Đã chọn GIF · ${Math.round(row.file.size / 1024)} KB · Bấm để đổi` : "GIF only"}</span></button>${row.file ? `<button class="remove-upload-gif" data-do="remove-upload-gif" data-index="${index}" title="Bỏ GIF đã chọn" aria-label="Bỏ GIF đã chọn" ${w.busy ? "disabled" : ""}>×</button>` : ""}</div>`).join("")}`
     : `<div class="module-empty"><b>Chưa có animation rows</b><span>Closure Sheet được cấu hình sẵn trong bản build; bấm Load Sheet để bắt đầu.</span></div>`;
-  app.innerHTML = `${appNav()}<main class="module-page"><header class="module-header"><div><h1>Upload GIF</h1><p>Load animation rows, gắn GIF và upload qua queue tự động.</p></div><div class="module-actions"><button class="primary-action" data-do="upload-all" ${canUpload ? "" : "disabled"}>Upload ${selectedCount || ""} GIF</button>${w.uploadingGifs ? `<button class="copy-sheet-action" data-do="cancel-catalog" ${w.catalogCancelled ? "disabled" : ""}>${w.catalogCancelled ? "Đang huỷ…" : "Cancel"}</button>` : ""}</div></header>${featureLoginNotice()}${workspaceSettings()}<section class="upload-controls"><button data-do="load-sheet" ${!state.google.signedIn || !w.sheetUrl || w.busy ? "disabled" : ""}>${w.busy ? "Loading…" : "Load Sheet"}</button></section>${sheet ? `<section class="upload-folder-controls"><label class="batch-gif-picker"><span>Folder GIF · dùng chung GIF output</span><div class="upload-output-path"><input readonly value="${esc(state.output)}" placeholder="Chọn GIF output trong trang Tạo GIF"><button data-do="output" ${w.busy ? "disabled" : ""}>Browse</button><button data-do="scan-upload-output" ${!state.output || w.busy ? "disabled" : ""}>Scan</button></div></label></section>` : ""}${pageNotice()}${w.busy ? `<div class="upload-progress"><span style="width:${Math.max(0.02, w.progress) * 100}%"></span></div>` : ""}<section class="upload-list">${rows}</section></main>`;
+  app.innerHTML = `${appNav()}<main class="module-page"><header class="module-header"><div><h1>Upload GIF</h1><p>Load animation rows, gắn GIF và upload qua queue tự động.</p></div><div class="module-actions"><button class="primary-action" data-do="upload-all" ${canUpload ? "" : "disabled"}>Upload ${selectedCount || ""} GIF</button></div></header>${featureLoginNotice()}${workspaceSettings()}<section class="upload-controls"><button data-do="load-sheet" ${!state.google.signedIn || !w.sheetUrl || w.busy ? "disabled" : ""}>${w.busy && !w.catalogOperation ? "Loading…" : "Load Sheet"}</button><button class="copy-sheet-action" data-do="cancel-catalog" ${!w.busy || !w.catalogOperation || w.catalogCancelled ? "disabled" : ""}>${w.catalogCancelled && w.catalogOperation ? "Đang huỷ…" : "Cancel"}</button></section>${sheet ? `<section class="upload-folder-controls"><label class="batch-gif-picker"><span>Folder GIF · dùng chung GIF output</span><div class="upload-output-path"><input readonly value="${esc(state.output)}" placeholder="Chọn GIF output trong trang Tạo GIF"><button data-do="output" ${w.busy ? "disabled" : ""}>Browse</button><button data-do="scan-upload-output" ${!state.output || w.busy ? "disabled" : ""}>Scan</button></div></label></section>` : ""}${pageNotice()}${w.busy ? `<div class="upload-progress"><span style="width:${Math.max(0.02, w.progress) * 100}%"></span></div>` : ""}<section class="upload-list">${rows}</section></main>`;
 }
 
 app.addEventListener("input", (event) => {
@@ -1464,13 +1539,14 @@ app.addEventListener("click", async (e) => {
     render();
     const result = await window.spinePreview.googleSignIn();
     state.google.busy = false;
-    if (result?.ok) { state.google.signedIn = true; state.google.user = result.user; }
+    if (result?.ok) { state.google.signedIn = true; state.google.user = result.user; refreshSheetLastEdit(true); }
     else state.workspace.error = result?.error || "Đăng nhập Google thất bại.";
     render();
   } else if (a === "google-sign-out") {
     await window.spinePreview.googleSignOut();
     state.google.signedIn = false;
     state.google.user = null;
+    refreshSheetLastEdit(true);
     state.module = "home";
     render();
   } else if (a === "pick-catalog-source") {
@@ -1521,12 +1597,17 @@ app.addEventListener("click", async (e) => {
       state.workspace.error = error.message || "Không mở được trang tạo bản sao.";
       render();
     }
+  } else if (a === "reset-sheet-target") {
+    const w = state.workspace;
+    if (w.busy || !w.originalSheetUrl) return;
+    setWorkspaceSheetTarget(w.originalSheetUrl);
+    render();
   } else if (a === "clear-catalog") {
     if (!await confirmClearCatalog()) return;
     const w = state.workspace;
     w.busy = true; w.error = ""; w.message = "";
     render();
-    const result = await window.spinePreview.clearCatalog();
+    const result = await window.spinePreview.clearCatalog(w.sheetUrl);
     w.busy = false;
     if (result?.ok) w.message = "Đã xoá toàn bộ dữ liệu và tab; Sheet hiện còn một tab trắng mặc định.";
     else w.error = result?.error || "Không thể xoá dữ liệu trong Sheet.";
@@ -1544,7 +1625,7 @@ app.addEventListener("click", async (e) => {
     if (sourceOnly && (!w.useUi || !w.sourceFolderUrl.trim())) return;
     const tab = a === "upload-catalog-tab" ? w.catalog.tabs[Number(b.dataset.tabIndex)] : null;
     if (a === "upload-catalog-tab" && !tab) return;
-    const uploadCatalog = { ...w.catalog, tabs: sourceOnly ? [] : tab ? [tab] : w.catalog.tabs, sourceFolderUrl: w.useUi && (sourceOnly || !tab) ? w.sourceFolderUrl.trim() : "" };
+    const uploadCatalog = { ...w.catalog, uploadMode:w.sheetMode, tabs: sourceOnly ? [] : tab ? [tab] : w.catalog.tabs, sourceFolderUrl: w.useUi && (sourceOnly || !tab) ? w.sourceFolderUrl.trim() : "" };
     const uploadStartedAt = Date.now();
     w.catalogOperation = crypto.randomUUID(); w.catalogCancelled = false;
     const uploadTabLabel = [...(uploadCatalog.sourceFolderUrl ? ["SOURCE"] : []), ...uploadCatalog.tabs.map((item) => item.title)].join(", ");
@@ -1565,6 +1646,7 @@ app.addEventListener("click", async (e) => {
           render();
           const queued = await window.spinePreview.queueImages({
             operationId: w.catalogOperation,
+            uploadMode: w.sheetMode,
             spreadsheetId: result.spreadsheetId,
             images: images.map((item) => ({
               sheetName: item.tab,
@@ -1585,6 +1667,7 @@ app.addEventListener("click", async (e) => {
         w.error = error.message || String(error);
       }
     }
+    refreshSheetLastEdit(true);
     await window.spinePreview.finishCatalog(w.catalogOperation);
     w.catalogOperation = null;
     w.busy = false; w.progress = 0;
@@ -1621,7 +1704,7 @@ app.addEventListener("click", async (e) => {
         render();
       }
       if (w.catalogCancelled) throw new Error("Đã huỷ upload GIF.");
-      const queued = await window.spinePreview.queueImages({ operationId:w.catalogOperation, spreadsheetId: w.sheet.spreadsheetId, images });
+      const queued = await window.spinePreview.queueImages({ operationId:w.catalogOperation, uploadMode:w.sheetMode, spreadsheetId: w.sheet.spreadsheetId, images });
       if (!queued?.ok) throw new Error(queued?.error || "Không tạo được GIF upload queue.");
       queue.forEach((row) => { row.status = "uploading"; });
       const completed = await waitForUploadQueue(queued.jobId, queued.total, w.sheet.spreadsheetId);
@@ -1630,6 +1713,7 @@ app.addEventListener("click", async (e) => {
     } catch (error) {
       w.error = error.message || String(error);
     }
+    refreshSheetLastEdit(true);
     await window.spinePreview.finishCatalog(w.catalogOperation);
     w.catalogOperation = null; w.uploadingGifs = false;
     w.busy = false;
@@ -1722,6 +1806,24 @@ app.addEventListener("input", (e) => {
   if (t.matches("[data-workspace]")) {
     const key = t.dataset.workspace;
     state.workspace[key] = t.value;
+    if (key === "sheetUrl") {
+      setWorkspaceSheetTarget(t.value);
+      const quickLink = app.querySelector('[data-sheet-quick-link]');
+      if (quickLink) {
+        const valid = /^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(state.workspace.sheetUrl);
+        quickLink.hidden = !valid;
+        quickLink.href = valid ? state.workspace.sheetUrl : '#';
+      }
+      const warning = app.querySelector("[data-personal-sheet-warning]");
+      if (warning) warning.hidden = state.workspace.sheetMode !== "personal" || state.workspace.personalSheetConfigured;
+      // Update action availability without replacing the input under the cursor.
+      const createButton = app.querySelector('[data-do="create-catalog"]');
+      if (createButton) createButton.disabled = state.workspace.busy || !state.workspace.catalog || !state.google.signedIn || (state.workspace.sheetMode === "personal" && !state.workspace.personalSheetConfigured) || !/\/spreadsheets\/d\/[\w-]+/.test(t.value);
+      const loadButton = app.querySelector('[data-do="load-sheet"]');
+      if (loadButton) loadButton.disabled = state.workspace.busy || !state.google.signedIn || !/\/spreadsheets\/d\/[\w-]+/.test(t.value);
+      const clearButton = app.querySelector('[data-do="clear-catalog"]');
+      if (clearButton) clearButton.disabled = state.workspace.busy || !state.google.signedIn || !/\/spreadsheets\/d\/[\w-]+/.test(t.value);
+    }
     if (["animationPath", "uiPath", "animationDrive", "uiDrive"].includes(key)) {
       const w = state.workspace;
       w.catalog = null; w.message = "";
@@ -1973,7 +2075,10 @@ window.spinePreview.googleStatus().then((result) => {
   state.google.configured = Boolean(result?.configured);
   state.google.signedIn = Boolean(result?.signedIn);
   state.google.user = result?.user || null;
-  state.workspace.sheetUrl = result?.workspace?.sheetUrl || "";
+  state.workspace.originalSheetUrl = result?.workspace?.sheetUrl || "";
+  state.workspace.personalSheetConfigured = Boolean(result?.workspace?.personalSheetConfigured);
+  const savedSheetUrl = localStorage.getItem("closure-sheet-url");
+  setWorkspaceSheetTarget(savedSheetUrl !== null ? savedSheetUrl : state.workspace.sheetMode === "personal" ? state.workspace.personalSheetUrl : state.workspace.originalSheetUrl);
   state.notes.sheetUrl = result?.workspace?.notesSheetUrl || "";
   if (bootFinished) render();
 }).catch(() => {

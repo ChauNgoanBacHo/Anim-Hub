@@ -43,8 +43,11 @@ contextBridge.exposeInMainWorld('spinePreview', {
   createCatalog: (sheetUrl, catalog, operationId) => ipcRenderer.invoke('workspace-create-catalog', sheetUrl, catalog, operationId),
   cancelCatalog: (id) => ipcRenderer.invoke('workspace-cancel-catalog', id),
   finishCatalog: (id) => ipcRenderer.invoke('workspace-finish-catalog', id),
+  sheetLastEdit: (sheetUrl) => ipcRenderer.invoke('workspace-sheet-last-edit', sheetUrl),
   loadClosureSheet: (sheetUrl, tabTitle) => ipcRenderer.invoke('workspace-load-sheet', sheetUrl, tabTitle),
-  clearCatalog: () => ipcRenderer.invoke('workspace-clear-catalog'),
+  clearCatalog: (sheetUrl) => ipcRenderer.invoke('workspace-clear-catalog', sheetUrl),
   queueImages: (payload) => ipcRenderer.invoke('workspace-queue-images', payload),
+  processPersonalQueue: (spreadsheetId, jobId) => ipcRenderer.invoke('workspace-process-personal-queue', spreadsheetId, jobId),
+  createPersonalSheet: () => ipcRenderer.invoke('workspace-create-personal-sheet'),
   queueStatus: (jobId, spreadsheetId) => ipcRenderer.invoke('workspace-queue-status', jobId, spreadsheetId),
 });

@@ -1540,3 +1540,10 @@ body[data-module="ownership"] .owner-move-section .module-actions { margin:0; ju
 .font-lab-fonts button[aria-pressed="true"] { background:#24483f; border-color:#7bc8b6; color:#d0fff2; }
 .font-lab-fonts button:focus-visible { outline:2px solid #88caff; outline-offset:3px; }
 .font-lab-fonts button:disabled { opacity:.5; cursor:default; }
+
+.sheet-target-options { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
+.sheet-target-options button[aria-pressed="true"] { background:#24483f; border-color:#7bc8b6; color:#d0fff2; }
+.sheet-link-field > .catalog-source-path { margin:12px 0; }
+
+.sheet-last-edit { margin:10px 0 0; color:#aeb8c8; font-size:14px; overflow-wrap:anywhere; }
+.sheet-last-edit:empty { display:none; }

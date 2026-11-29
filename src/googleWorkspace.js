@@ -8,6 +8,7 @@ const CLIENT_ID = __GOOGLE_OAUTH_CLIENT_ID__;
 const CLIENT_SECRET = __GOOGLE_OAUTH_CLIENT_SECRET__;
 const WORKSPACE_DOMAIN = __GOOGLE_WORKSPACE_DOMAIN__;
 const CLOSURE_SHEET_URL = __CLOSURE_SHEET_URL__;
+const SCRIPT_DEPLOYMENT_ID = __APPS_SCRIPT_DEPLOYMENT_ID__;
 const QUEUE_SHEET = "_ClosureUploadQueue";
 const NOTES_SHEET_URL = __ANIMATION_NOTES_SHEET_URL__;
 const QUEUE_CHUNK_SIZE = 35_000;
@@ -78,6 +79,7 @@ async function status() {
     workspace: {
       notesSheetUrl: NOTES_SHEET_URL,
       sheetUrl: CLOSURE_SHEET_URL,
+      personalSheetConfigured: Boolean(SCRIPT_DEPLOYMENT_ID),
     },
   };
   if (!store.tokens) return result;
@@ -312,6 +314,7 @@ async function createSourceTab(spreadsheetId, folderUrl, token) {
 }
 
 async function createCatalog(sheetUrl, catalog, operationId) {
+  if (catalog.uploadMode === "personal" && !SCRIPT_DEPLOYMENT_ID) throw new Error("Sheet riêng chưa được cấu hình Apps Script API. Cần APPS_SCRIPT_DEPLOYMENT_ID trong bản build.");
   if (operationId) catalogOperations.set(operationId, { cancelled:false });
   checkCatalogOperation(operationId);
   const spreadsheetId = idFrom(sheetUrl, "sheet");
@@ -319,6 +322,10 @@ async function createCatalog(sheetUrl, catalog, operationId) {
   let stage = "Đăng nhập Google";
   try {
   const token = await accessToken();
+  if (catalog.uploadMode === "personal") {
+    stage = "Kiểm tra quyền chạy Apps Script trên Sheet riêng";
+    await processPersonalQueue(spreadsheetId, "preflight");
+  }
   stage = "Đọc danh sách tab";
   const metadata = await json(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}?fields=sheets.properties`, { headers: { Authorization: `Bearer ${token}` } });
   const sheets = (metadata.sheets || []).map((sheet) => sheet.properties).sort((a, b) => a.index - b.index);
@@ -416,6 +423,14 @@ async function createCatalog(sheetUrl, catalog, operationId) {
   return { spreadsheetId, tabs: catalog.tabs.length, sourceCreated: Boolean(catalog.sourceFolderUrl) };
   } catch (error) { throw new Error(`${stage}: ${error.message || String(error)}`); }
 }
+async function sheetLastEdit(sheetUrl) {
+  const spreadsheetId = idFrom(sheetUrl, 'sheet');
+  if (!spreadsheetId) throw new Error('Link Google Sheet không hợp lệ.');
+  const token = await accessToken();
+  const file = await json(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(spreadsheetId)}?supportsAllDrives=true&fields=id,name,modifiedTime,lastModifyingUser(displayName,emailAddress)`, { headers: { Authorization: `Bearer ${token}` } });
+  return { modifiedTime: file.modifiedTime || '', lastEditor: file.lastModifyingUser || null };
+}
+
 async function loadSheet(sheetUrl, tabTitle = "") {
   const spreadsheetId = idFrom(sheetUrl, "sheet");
   if (!spreadsheetId) throw new Error("Link Google Sheet không hợp lệ.");
@@ -508,9 +523,11 @@ async function ensureQueueSheet(spreadsheetId, token) {
 }
 
 async function queueImages(payload) {
+  if (payload.uploadMode === "personal" && !SCRIPT_DEPLOYMENT_ID) throw new Error("Sheet riêng chưa được cấu hình Apps Script API.");
   if (payload.operationId && !catalogOperations.has(payload.operationId)) catalogOperations.set(payload.operationId, {cancelled:false});
   checkCatalogOperation(payload.operationId);
   const spreadsheetId = payload.spreadsheetId || idFrom(CLOSURE_SHEET_URL, "sheet");
+  if (payload.uploadMode === "personal") await processPersonalQueue(spreadsheetId, "preflight");
   if (!spreadsheetId) throw new Error("Closure Sheet ID không hợp lệ.");
   const token = await accessToken();
   await ensureQueueSheet(spreadsheetId, token);
@@ -547,17 +564,60 @@ async function queueImages(payload) {
   });
   checkCatalogOperation(payload.operationId);
   if (!rows.length) return { jobId, total: 0 };
-  await json(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(`${quoted(QUEUE_SHEET)}!A:AN`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ values: rows }),
-  });
-  if (payload.operationId) {
-    Object.assign(catalogOperations.get(payload.operationId), {jobId, spreadsheetId});
-    if (catalogOperations.get(payload.operationId).cancelled) await cancelCatalogOperation(payload.operationId);
+  // Register before writing so Cancel can mark batches already accepted by Google.
+  if (payload.operationId) Object.assign(catalogOperations.get(payload.operationId), {jobId, spreadsheetId});
+  const batches = [];
+  let batch = [], bytes = 0;
+  for (const row of rows) {
+    const rowBytes = Buffer.byteLength(JSON.stringify(row), 'utf8') + 1;
+    if (batch.length && (bytes + rowBytes > 1_500_000 || batch.length >= 10)) {
+      batches.push(batch); batch = []; bytes = 0;
+    }
+    batch.push(row); bytes += rowBytes;
+  }
+  if (batch.length) batches.push(batch);
+  for (let index = 0; index < batches.length; index++) {
+    checkCatalogOperation(payload.operationId);
+    try {
+      // Do not retry append blindly: a failed response may still have inserted rows.
+      await json(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(`${quoted(QUEUE_SHEET)}!A:AN`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ values: batches[index] }),
+      });
+    } catch (error) {
+      if (payload.operationId) await cancelCatalogOperation(payload.operationId).catch(() => {});
+      throw new Error(`Ghi queue ảnh · gói ${index + 1}/${batches.length}: ${error.message}`);
+    }
+    if (payload.operationId && catalogOperations.get(payload.operationId).cancelled) await cancelCatalogOperation(payload.operationId);
     checkCatalogOperation(payload.operationId);
   }
   return { jobId, total: rows.length };
+}
+
+async function processPersonalQueue(spreadsheetId, jobId) {
+  if (!SCRIPT_DEPLOYMENT_ID) throw new Error('Sheet riêng chưa được cấu hình Apps Script API.');
+  if (!/^[\w-]+$/.test(spreadsheetId) || !/^[\w-]+$/.test(jobId)) throw new Error('Sheet/job ID không hợp lệ.');
+  const token = await accessToken();
+  const response = await json(`https://script.googleapis.com/v1/scripts/${encodeURIComponent(SCRIPT_DEPLOYMENT_ID)}:run`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ function: 'processPersonalClosureQueue', parameters: [spreadsheetId, jobId] }),
+  });
+  if (response.error) {
+    const detail = response.error.details?.find(item => item.errorMessage)?.errorMessage;
+    throw new Error(`Apps Script API: ${detail || response.error.message || 'Không thực thi được script.'}`);
+  }
+  if (!response.done) throw new Error('Apps Script API chưa trả kết quả hoàn tất.');
+  return response.response?.result || {};
+}
+async function createPersonalSheet() {
+  if (!SCRIPT_DEPLOYMENT_ID) throw new Error('Sheet riêng chưa được cấu hình Apps Script API.');
+  const token = await accessToken();
+  const sheet = await json('https://sheets.googleapis.com/v4/spreadsheets', {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ properties: { title: 'Closure Sheet' } }),
+  });
+  return { sheetUrl: sheet.spreadsheetUrl, spreadsheetId: sheet.spreadsheetId };
 }
 
 async function queueStatus(jobId, spreadsheetId = "") {
@@ -572,8 +632,8 @@ async function queueStatus(jobId, spreadsheetId = "") {
   return { total: rows.length, ...counts, errors };
 }
 
-async function clearCatalog() {
-  const spreadsheetId = idFrom(CLOSURE_SHEET_URL, "sheet");
+async function clearCatalog(sheetUrl = CLOSURE_SHEET_URL) {
+  const spreadsheetId = idFrom(sheetUrl, "sheet");
   if (!spreadsheetId) throw new Error("CLOSURE_SHEET_URL không hợp lệ.");
   const token = await accessToken();
   const metadata = await json(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}?fields=sheets.properties`, {
@@ -796,7 +856,10 @@ export function registerGoogleWorkspaceHandlers(ipcMain) {
   ipcMain.handle("workspace-create-catalog", wrap(createCatalog));
   ipcMain.handle("workspace-cancel-catalog", wrap(cancelCatalogOperation));
   ipcMain.handle("workspace-finish-catalog", (_event,id) => { catalogOperations.delete(id); return {ok:true}; });
+  ipcMain.handle("workspace-sheet-last-edit", wrap(sheetLastEdit));
   ipcMain.handle("workspace-load-sheet", wrap(loadSheet));
+  ipcMain.handle("workspace-process-personal-queue", wrap(processPersonalQueue));
+  ipcMain.handle("workspace-create-personal-sheet", wrap(createPersonalSheet));
   ipcMain.handle("workspace-clear-catalog", wrap(clearCatalog));
   ipcMain.handle("workspace-queue-images", wrap(queueImages));
   ipcMain.handle("workspace-queue-status", wrap(queueStatus));

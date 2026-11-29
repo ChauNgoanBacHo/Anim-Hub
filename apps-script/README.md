@@ -51,3 +51,26 @@ App đánh dấu các job queued/processing thành cancelled và dừng phần t
 | Xin scope script.scriptapp cũ | Kiểm tra manifest/code cũ, cài trigger bằng UI theo bước trên |
 
 Không bật public sharing ảnh để queue hoạt động: worker nhúng blob vào Sheet, không dùng IMAGE(url) từ Drive riêng tư.
+
+## Sheet riêng — API executable
+
+App có một ô nhập link Sheet và nút **Về Sheet gốc**, dùng chung cho Tạo Sheet và Upload GIF. App tự chọn luồng theo Sheet ID:
+
+- **Sheet gốc**: giữ trigger `processClosureStudioQueue` và `TEMPLATE_SPREADSHEET_ID` như trước.
+- **Sheet riêng**: user dán link Sheet có quyền Editor. App gọi `processPersonalClosureQueue(spreadsheetId, jobId)` bằng OAuth của user đăng nhập. Chủ project script không cần quyền vào Sheet riêng. Không cần share quyền edit source script cho cả team.
+
+Thiết lập một lần bởi người quản lý app:
+
+1. Cập nhật `Code.gs` và `appsscript.json` vào project Apps Script standalone đang dùng. Giữ trigger cũ cho Sheet gốc.
+2. Trong Project Settings của Apps Script, chuyển Google Cloud project sang **standard Cloud project có cùng project number với Desktop OAuth client của app**. Không dùng project mặc định của Apps Script.
+3. Bật **Google Apps Script API** trong Cloud project; giữ Google Sheets API và Drive API đã dùng. Script hiện chỉ yêu cầu scope `https://www.googleapis.com/auth/spreadsheets`, đã nằm trong scopes OAuth của app.
+4. Deploy → New deployment → chọn loại **API executable** (không phải Web app). Cho phép các user trong domain team sử dụng; không chọn chỉ mình tôi. User vẫn phải có quyền Editor trên Sheet đích và cấp quyền OAuth.
+5. Copy **Deployment ID** của bản triển khai, đặt `APPS_SCRIPT_DEPLOYMENT_ID` trong `.env` khi build local và GitHub Actions repository **Variables** cùng tên khi build release. Đây là ID cấu hình, không phải khoá bí mật. Không điền Script ID hay URL `/exec`.
+6. Build lại app. User đăng nhập và nhập link Sheet đích. App kiểm tra quyền gọi API executable trước khi ghi catalog/queue ảnh.
+7. Khi sửa script, cập nhật phiên bản deployment hiện có trong Manage deployments để giữ nguyên Deployment ID.
+
+Nếu domain chặn Apps Script API hoặc app chưa được phép trên OAuth consent screen, quản trị Workspace cần cho phép. Trong giai đoạn OAuth Testing, thêm user team vào test users nếu cấu hình yêu cầu. Có thể cần user bật Apps Script API trong trang `https://script.google.com/home/usersettings` khi Google báo API bị tắt cho tài khoản.
+
+Sheet riêng không dùng trigger của chủ script: app gọi worker từng lượt khoảng 25 giây rồi đọc tiến độ, tiếp tục đến khi xong. Chỉ job được yêu cầu được xử lý. Đóng app sẽ dừng các lượt tiếp theo, lượt đang chạy có thể hoàn tất; Cancel đánh dấu queue để worker bỏ qua các ảnh chưa xử lý. Lỗi giữa chừng giữ những ảnh đã chèn thành công.
+
+Tài liệu Google: https://developers.google.com/apps-script/api/how-tos/execute

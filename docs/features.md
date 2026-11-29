@@ -117,3 +117,9 @@ Nhập nội dung bất kỳ hoặc chọn mẫu tiền tệ USD/VND/EUR/BRL/PHP
 Source: `src/fontLab.js` (UI/canvas), `src/shared/bitmap-font.mjs` (parser/layout), IPC `load-bitmap-font` trong main/preload. Metadata tối đa 4 MB, texture 20 MB/file và 64 MB/font, không đọc texture ngoài thư mục font. Test parser/layout: `node --test tests/bitmap-font.test.mjs`.
 
 Create/Update Sheet định dạng tuần tự từng tab, mỗi batch tối đa 100 thao tác; thử lại tối đa 3 lần với lỗi Google 429/500/502/503/504. Có kiểm tra Cancel giữa các batch và lần thử lại.
+
+### Sheet đích
+
+Tạo Sheet và Upload GIF dùng chung một ô nhập link Sheet, lưu link trên máy; nút Về Sheet gốc khôi phục URL cấu hình. App so sánh Sheet ID để tự chọn luồng: Sheet gốc giữ trigger hiện tại, Sheet khác nhận link có quyền chỉnh sửa; ảnh/GIF được chèn qua Apps Script API executable bằng OAuth user. App kiểm tra API trước khi ghi dữ liệu. Xem `apps-script/README.md` để cấu hình `APPS_SCRIPT_DEPLOYMENT_ID` và Cloud project. Không cần quyền edit source script cho người dùng cuối.
+
+Bên dưới link Sheet hiển thị người sửa gần nhất (tên/email nếu Google cung cấp) và thời gian sửa theo metadata Drive. Đọc lại khi đổi link, đăng nhập, quay lại app và kết thúc upload; không phải lịch sử từng ô. Nếu trigger sửa file, người sửa có thể là tài khoản chạy trigger. Không yêu cầu Apps Script mới.

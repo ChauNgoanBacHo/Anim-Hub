@@ -13,12 +13,30 @@ function processClosureStudioQueue() {
   const templateId = properties.getProperty('TEMPLATE_SPREADSHEET_ID');
   if (!templateId) throw new Error('Missing TEMPLATE_SPREADSHEET_ID.');
   const spreadsheet = SpreadsheetApp.openById(templateId);
+  return processClosureQueue_(spreadsheet, '', startedAt, 240000);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// API executable entry point. Runs with the calling user's OAuth permissions.
+function processPersonalClosureQueue(spreadsheetId, jobId) {
+  if (typeof spreadsheetId !== 'string' || !/^[\w-]+$/.test(spreadsheetId) ||
+      typeof jobId !== 'string' || !/^[\w-]+$/.test(jobId)) throw new Error('Invalid spreadsheet/job ID.');
+  const lock = LockService.getUserLock();
+  if (!lock.tryLock(1000)) return { busy: true };
+  try {
+    return processClosureQueue_(SpreadsheetApp.openById(spreadsheetId), jobId, Date.now(), 25000);
+  } finally { lock.releaseLock(); }
+}
+function processClosureQueue_(spreadsheet, jobId, startedAt, maxDurationMs) {
   const queue = spreadsheet.getSheetByName('_ClosureUploadQueue');
   if (!queue || queue.getLastRow() < 2) return;
   const lastColumn = Math.max(40, queue.getLastColumn());
   const rows = queue.getRange(2, 1, queue.getLastRow() - 1, 9).getValues();
   const contexts = {};
   for (let index = 0; index < rows.length; index += 1) {
+    if (jobId && rows[index][0] !== jobId) continue;
     if (rows[index][1] === 'processing') {
       const updatedAt = new Date(rows[index][8]).getTime();
       if (!updatedAt || Date.now() - updatedAt > 5 * 60 * 1000) {
@@ -29,7 +47,7 @@ function processClosureStudioQueue() {
     if (rows[index][1] !== 'queued') continue;
     // Re-read cancellation state: this batch may have been cancelled after loading rows.
     if (queue.getRange(index + 2, 2).getValue() !== 'queued') continue;
-    if (Date.now() - startedAt > 240000) break;
+    if (Date.now() - startedAt > maxDurationMs) break;
     const sheetRow = index + 2;
     queue.getRange(sheetRow, 2).setValue('processing');
     queue.getRange(sheetRow, 9).setValue(new Date().toISOString());
@@ -62,9 +80,7 @@ function processClosureStudioQueue() {
     queue.getRange(sheetRow, 9).setValue(new Date().toISOString());
     SpreadsheetApp.flush();
   }
-  } finally {
-    lock.releaseLock();
-  }
+  return { processed: true };
 }
 
 function replaceImageAtCell(context, a1, blob, title) {

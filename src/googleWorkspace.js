@@ -428,7 +428,7 @@ async function sheetLastEdit(sheetUrl) {
   if (!spreadsheetId) throw new Error('Link Google Sheet không hợp lệ.');
   const token = await accessToken();
   const file = await json(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(spreadsheetId)}?supportsAllDrives=true&fields=id,name,modifiedTime,lastModifyingUser(displayName,emailAddress)`, { headers: { Authorization: `Bearer ${token}` } });
-  return { modifiedTime: file.modifiedTime || '', lastEditor: file.lastModifyingUser || null };
+  return { name: file.name || '', modifiedTime: file.modifiedTime || '', lastEditor: file.lastModifyingUser || null };
 }
 
 async function loadSheet(sheetUrl, tabTitle = "") {

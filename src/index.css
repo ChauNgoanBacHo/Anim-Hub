@@ -1547,3 +1547,11 @@ body[data-module="ownership"] .owner-move-section .module-actions { margin:0; ju
 
 .sheet-last-edit { margin:10px 0 0; color:#aeb8c8; font-size:14px; overflow-wrap:anywhere; }
 .sheet-last-edit:empty { display:none; }
+
+.sheet-link-field .sheet-reset-button { position:relative; flex:0 0 46px; min-width:46px; width:46px; padding:0; display:inline-flex; align-items:center; justify-content:center; }
+.sheet-reset-tooltip { position:absolute; right:0; bottom:calc(100% + 8px); padding:7px 10px; border:1px solid #4c5665; border-radius:7px; background:#111316; color:#edf2f9; font-size:13px; white-space:nowrap; opacity:0; visibility:hidden; pointer-events:none; z-index:10; }
+.sheet-reset-button:hover .sheet-reset-tooltip,.sheet-reset-button:focus-visible .sheet-reset-tooltip { opacity:1; visibility:visible; }
+.sheet-link-field [data-sheet-quick-link] { display:inline-flex; align-items:center; gap:8px; margin-top:12px; max-width:100%; }
+.sheet-link-field [data-sheet-quick-link][hidden] { display:none; }
+.sheet-link-field [data-sheet-name] { overflow-wrap:anywhere; }
+.sheet-link-field [data-sheet-quick-link] svg { flex-shrink:0; align-self:center; transform:translateY(-2px); }

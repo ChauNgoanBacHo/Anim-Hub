@@ -548,6 +548,8 @@ function refreshSheetLastEdit(force = false) {
     sheetInfoCheckedAt = Date.now();
     const current = app.querySelector('[data-sheet-last-edit]');
     if (current) current.textContent = sheetLastEditLabel();
+    const name = app.querySelector('[data-sheet-name]');
+    if (name) name.textContent = result?.ok && result.name ? result.name : 'Google Sheet';
   }, 500);
 }
 window.addEventListener('focus', () => {
@@ -565,7 +567,7 @@ function setWorkspaceSheetTarget(value) {
 }
 function workspaceSettings() {
   const w = state.workspace;
-  return `<section class="workspace-settings"><div class="sheet-link-field"><label for="closure-sheet-url">Closure Sheet URL</label><p class="sheet-workflow-hint">Nhập link Sheet mà tài khoản đang đăng nhập có quyền chỉnh sửa.</p><div class="catalog-source-path"><input id="closure-sheet-url" aria-label="Link Google Sheet" data-workspace="sheetUrl" value="${esc(w.sheetUrl)}" placeholder="https://docs.google.com/spreadsheets/d/…/edit" ${w.busy?'disabled':''}><button class="copy-sheet-action" data-do="reset-sheet-target" ${w.busy || !w.originalSheetUrl?'disabled':''}>Về Sheet gốc</button></div><a class="closure-sheet-link" data-sheet-quick-link href="${/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(w.sheetUrl) ? esc(w.sheetUrl) : '#'}" target="_blank" rel="noopener noreferrer" ${/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(w.sheetUrl) ? '' : 'hidden'}>Mở Sheet ↗</a><p class="sheet-last-edit" data-sheet-last-edit role="status">${esc(sheetLastEditLabel())}</p><p class="notice error" data-personal-sheet-warning ${w.sheetMode !== 'personal' || w.personalSheetConfigured?'hidden':''}>Bản build chưa cấu hình dịch vụ upload cho Sheet này.</p></div></section>`;
+  return `<section class="workspace-settings"><div class="sheet-link-field"><label for="closure-sheet-url">Closure Sheet URL</label><p class="sheet-workflow-hint">Nhập link Sheet mà tài khoản đang đăng nhập có quyền chỉnh sửa.</p><div class="catalog-source-path"><input id="closure-sheet-url" aria-label="Link Google Sheet" data-workspace="sheetUrl" value="${esc(w.sheetUrl)}" placeholder="https://docs.google.com/spreadsheets/d/…/edit" ${w.busy?'disabled':''}><button class="copy-sheet-action sheet-reset-button" data-do="reset-sheet-target" aria-label="Reset Sheet Link" ${w.busy || !w.originalSheetUrl?'disabled':''}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg><span class="sheet-reset-tooltip" role="tooltip">Reset Sheet Link</span></button></div><a class="closure-sheet-link" data-sheet-quick-link href="${/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(w.sheetUrl) ? esc(w.sheetUrl) : '#'}" target="_blank" rel="noopener noreferrer" ${/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(w.sheetUrl) ? '' : 'hidden'}><span data-sheet-name>${esc(w.sheetLastEdit?.name || (w.sheetLastEdit?.loading ? 'Đang tải tên Sheet…' : 'Google Sheet'))}</span><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M21 14v7H3V3h7"/></svg></a><p class="sheet-last-edit" data-sheet-last-edit role="status">${esc(sheetLastEditLabel())}</p><p class="notice error" data-personal-sheet-warning ${w.sheetMode !== 'personal' || w.personalSheetConfigured?'hidden':''}>Bản build chưa cấu hình dịch vụ upload cho Sheet này.</p></div></section>`;
 }
 
 const fontLab = createFontLab({app,nav:appNav,esc,isActive:()=>state.module === "font"});
@@ -1813,6 +1815,8 @@ app.addEventListener("input", (e) => {
         const valid = /^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(state.workspace.sheetUrl);
         quickLink.hidden = !valid;
         quickLink.href = valid ? state.workspace.sheetUrl : '#';
+        const name = quickLink.querySelector('[data-sheet-name]');
+        if (name) name.textContent = valid ? 'Đang tải tên Sheet…' : '';
       }
       const warning = app.querySelector("[data-personal-sheet-warning]");
       if (warning) warning.hidden = state.workspace.sheetMode !== "personal" || state.workspace.personalSheetConfigured;

@@ -133,3 +133,5 @@ Page Chuyển owner giữ các nút chuyển sheet, chuyển folder, di chuyển
 Phòng thử font giữ nút Chọn folder font ở header, không dùng footer cố định.
 
 Sổ tay animation và Cảnh sát chính tả giữ nút thao tác tại vị trí cũ trong nội dung/header, không dùng footer cố định.
+
+Chuyển owner hiển thị tiến độ ngay tại section đang chạy: giai đoạn kiểm tra danh sách có thanh chờ và số folder/file đã tìm thấy; giai đoạn chuyển có số mục đã xử lý/tổng số, phần trăm, đường dẫn mục hiện tại và số folder/file đã chuyển. Mục không có quyền vẫn tính vào tiến độ đã xử lý nhưng không liệt kê riêng. Cancel hoạt động trong cả hai giai đoạn.

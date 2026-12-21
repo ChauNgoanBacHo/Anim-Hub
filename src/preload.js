@@ -26,6 +26,11 @@ contextBridge.exposeInMainWorld('spinePreview', {
   scanUploadGifs: (folder) => ipcRenderer.invoke('scan-upload-gifs', folder),
   browseDriveFolders: (payload) => ipcRenderer.invoke('workspace-browse-folders', payload),
   moveSheetToFolder: (payload) => ipcRenderer.invoke('workspace-move-sheet', payload),
+  onOwnershipTransferProgress: (callback) => {
+    const listener = (_event, progress) => callback(progress);
+    ipcRenderer.on('ownership-transfer-progress', listener);
+    return () => ipcRenderer.removeListener('ownership-transfer-progress', listener);
+  },
   transferOwnership: (payload) => ipcRenderer.invoke('workspace-transfer-owner', payload),
   cancelTransferOwnership: () => ipcRenderer.invoke('workspace-cancel-transfer-owner'),
   assetBaseUrl: () => ipcRenderer.invoke('asset-base-url'),

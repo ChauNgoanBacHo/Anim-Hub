@@ -708,10 +708,15 @@ async function transferOwnership(payload, control) {
   if (kind === "sheet" && !resource.ownedByMe) throw new Error("Bạn không sở hữu Sheet này nên không thể chuyển owner.");
   const targets = new Map();
   const visited = new Set();
+  let folders = 0, files = 0, processed = 0, transferredFolders = 0, transferredFiles = 0;
+  const report = (phase, current = '') => control.onProgress?.({ phase, current, folders, files, processed, total: targets.size, transferredFolders, transferredFiles });
+  report('scanning');
   async function visit(item) {
     if (control.cancelled) return;
     if (visited.has(item.id)) return;
     visited.add(item.id); targets.set(item.id, item);
+    if (item.mimeType === "application/vnd.google-apps.folder") folders++; else files++;
+    report('scanning', item.displayPath || item.name);
     if (item.mimeType !== "application/vnd.google-apps.folder") return;
     let pageToken = "";
     do {
@@ -730,7 +735,9 @@ async function transferOwnership(payload, control) {
   // Transfer children before parents; do not follow Drive shortcuts.
   for (const item of Array.from(targets.values()).reverse()) {
     if (control.cancelled) break;
-    if (item.ownedByMe === false) continue;
+    report('transferring', item.displayPath || item.name);
+    if (control.cancelled) break;
+    if (item.ownedByMe === false) { processed++; report('transferring', item.displayPath || item.name); continue; }
     try {
       const permissions = await json(`${base}/${item.id}/permissions?fields=permissions(id,emailAddress,role)`, { headers });
       const existing = permissions.permissions?.find((p) => p.emailAddress?.toLowerCase() === email);
@@ -742,8 +749,12 @@ async function transferOwnership(payload, control) {
         });
       }
       results.push({ name: item.name, displayPath: item.displayPath || item.name, id: item.id, isFolder: item.mimeType === "application/vnd.google-apps.folder", ok: true });
+      if (item.mimeType === "application/vnd.google-apps.folder") transferredFolders++; else transferredFiles++;
     } catch (error) { results.push({ name: item.name, ok: false, error: error.message }); }
+    processed++;
+    report('transferring', item.displayPath || item.name);
   }
+  report(control.cancelled ? 'cancelled' : 'completed');
   return { results, cancelled: control.cancelled, total: results.length, done: results.filter((item) => item.ok).length };
 }
 
@@ -845,7 +856,13 @@ export function registerGoogleWorkspaceHandlers(ipcMain) {
   async function wrapTransfer(event, payload) {
     const id = event.sender.id;
     if (ownerTransfers.has(id)) return { ok:false, error:"Đang có một lượt chuyển owner chạy." };
-    const control = { cancelled:false }; ownerTransfers.set(id, control);
+    let lastSentAt = 0, lastPhase = '';
+    const control = { cancelled:false, onProgress(progress) {
+      const now = Date.now();
+      if (progress.phase === lastPhase && now - lastSentAt < 150 && progress.processed !== progress.total) return;
+      lastSentAt = now; lastPhase = progress.phase;
+      if (!event.sender.isDestroyed()) event.sender.send('ownership-transfer-progress', progress);
+    } }; ownerTransfers.set(id, control);
     try { return { ok: true, ...await transferOwnership(payload, control) }; }
     catch (error) { return { ok: false, error: error.message }; }
     finally { ownerTransfers.delete(id); }

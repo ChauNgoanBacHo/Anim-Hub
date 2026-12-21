@@ -123,3 +123,13 @@ Create/Update Sheet định dạng tuần tự từng tab, mỗi batch tối đa
 Tạo Sheet và Upload GIF dùng chung một ô nhập link Sheet, lưu link trên máy; nút Về Sheet gốc khôi phục URL cấu hình. App so sánh Sheet ID để tự chọn luồng: Sheet gốc giữ trigger hiện tại, Sheet khác nhận link có quyền chỉnh sửa; ảnh/GIF được chèn qua Apps Script API executable bằng OAuth user. App kiểm tra API trước khi ghi dữ liệu. Xem `apps-script/README.md` để cấu hình `APPS_SCRIPT_DEPLOYMENT_ID` và Cloud project. Không cần quyền edit source script cho người dùng cuối.
 
 Bên dưới link Sheet hiển thị người sửa gần nhất (tên/email nếu Google cung cấp) và thời gian sửa theo metadata Drive. Đọc lại khi đổi link, đăng nhập, quay lại app và kết thúc upload; không phải lịch sử từng ô. Nếu trigger sửa file, người sửa có thể là tài khoản chạy trigger. Không yêu cầu Apps Script mới.
+
+### Thanh thao tác cố định
+
+Các page Tạo Sheet, Upload GIF và Tạo GIF có footer cố định ở đáy cửa sổ. Nút chính canh phải, Cancel ở cùng thanh; nội dung cuộn và chừa khoảng cuối theo chiều cao footer thực tế. Cửa sổ hẹp cho phép nút xuống dòng. Các thao tác theo item và nút trong popup giữ tại ngữ cảnh của chúng.
+
+Page Chuyển owner giữ các nút chuyển sheet, chuyển folder, di chuyển sheet và Cancel tại section tương ứng; không dùng footer cố định.
+
+Phòng thử font giữ nút Chọn folder font ở header, không dùng footer cố định.
+
+Sổ tay animation và Cảnh sát chính tả giữ nút thao tác tại vị trí cũ trong nội dung/header, không dùng footer cố định.

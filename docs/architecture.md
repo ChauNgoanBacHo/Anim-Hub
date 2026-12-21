@@ -123,3 +123,5 @@ Updater riêng ở `src/appUpdater.js`, dùng Ed25519 + SHA-256, ZIP đầy đ�
 ### Personal spreadsheet execution
 
 `workspace-process-personal-queue` invokes Apps Script `scripts.run` using the current user's access token and build-time `APPS_SCRIPT_DEPLOYMENT_ID`. `processPersonalClosureQueue` validates target/job IDs, acquires a user lock and calls the shared queue worker for a bounded 25-second pass. The existing trigger retains its script lock, template property and 240-second pass. Both paths share image placement and cancellation checks. The renderer polls progress and drives API passes only in personal mode. Clear/copy/create/upload actions use the selected target; changing targets resets loaded GIF rows.
+
+`src/pageActions.js` mounts the shared fixed action footer by moving existing page buttons, preserving delegated handlers and live disabled-state selectors. The exporter reuses its existing controls/footer. ResizeObserver maintains page bottom clearance and preview placement when footer controls wrap. The font lab mounts the same footer after its internal renders.

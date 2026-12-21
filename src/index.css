@@ -1555,3 +1555,24 @@ body[data-module="ownership"] .owner-move-section .module-actions { margin:0; ju
 .sheet-link-field [data-sheet-quick-link][hidden] { display:none; }
 .sheet-link-field [data-sheet-name] { overflow-wrap:anywhere; }
 .sheet-link-field [data-sheet-quick-link] svg { flex-shrink:0; align-self:center; transform:translateY(-2px); }
+
+/* Keep page actions reachable while the document content scrolls. */
+main.has-page-actions { padding-bottom:calc(var(--page-actions-height, 90px) + 28px); }
+main > footer.page-action-footer { position:fixed; inset:auto 0 0; z-index:8; height:auto; min-height:80px; margin:0; padding:14px 5vw calc(14px + env(safe-area-inset-bottom)); display:flex; align-items:center; justify-content:flex-end; gap:14px; border-top:1px solid #41444d; background:#1b1d22f5; backdrop-filter:blur(16px); box-shadow:0 -8px 24px #0004; }
+.page-action-buttons { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:12px; margin-left:auto; }
+.page-action-footer .page-action-buttons > button { min-height:44px; margin:0; white-space:nowrap; }
+.page-action-footer .page-action-buttons > button:focus-visible { outline:2px solid #c4df9b; outline-offset:3px; }
+main > footer.exporter-action-footer { justify-content:flex-start; flex-wrap:wrap; }
+.exporter-action-footer > button.export { margin-left:auto; }
+.exporter-page.has-page-actions > .preview { bottom:calc(var(--page-actions-height, 90px) + 16px); max-height:calc(100dvh - var(--page-actions-height, 90px) - 40px); overflow:auto; }
+@media(max-width:760px) {
+  main > footer.page-action-footer { padding-inline:20px; gap:10px; }
+  .page-action-buttons { gap:8px; }
+  .page-action-footer .page-action-buttons > button { padding:9px 12px; font-size:13px; }
+}
+
+.upload-controls > button[data-do="load-sheet"].primary-action { background:#c4df9b; border-color:#c4df9b; color:#203020; }
+
+.catalog-scan-actions > button[data-do="scan-local"].primary-action { background:#c4df9b; border-color:#c4df9b; color:#203020; }
+
+.module-page > .catalog-scan-actions { margin:20px 5vw; display:flex; align-items:center; gap:12px; }

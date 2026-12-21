@@ -44,7 +44,7 @@ Output ở `out/`. Windows installer: `XomNhaLaSetup.exe`. Env được nhúng l
 | --- | --- |
 | `GOOGLE_OAUTH_CLIENT_ID` | OAuth client loại Desktop app |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | Cấu hình client cho luồng OAuth desktop |
-| `GOOGLE_WORKSPACE_DOMAIN` | Giới hạn domain đăng nhập |
+| `GOOGLE_WORKSPACE_DOMAIN` | Domain đăng nhập, phân cách bằng dấu phẩy; `enotion.io` và `tekgon.com` cùng được chấp nhận khi cấu hình một trong hai |
 | `CLOSURE_SHEET_URL` | Sheet gốc dùng tạo closure và upload GIF |
 | `ANIMATION_NOTES_SHEET_URL` | Sheet database riêng cho Sổ tay animation |
 

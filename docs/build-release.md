@@ -65,3 +65,5 @@ macOS không cấu hình Apple signing/notarization; updater riêng dùng chữ 
 ## Cập nhật trong app
 
 Nút Cập nhật nay kiểm tra signed release, tải nền có progress và **Khởi động lại & cài** bằng helper Windows/macOS. Không còn chỉ mở link browser. App cũ cần cài thủ công bản chuyển tiếp một lần. Xem [Auto-update](auto-update.md) để setup CI secret và release đúng version.
+
+Domain migration: `GOOGLE_WORKSPACE_DOMAIN` hỗ trợ nhiều domain phân cách dấu phẩy (`enotion.io,tekgon.com`). Cấu hình cũ chỉ có `enotion.io` tự mở rộng cho `tekgon.com` (và ngược lại). OAuth không ép chọn domain cũ khi có nhiều domain; sau đăng nhập app kiểm tra email đã xác minh và hosted domain. Owner mặc định vẫn `owner@enotion.io`; Google Drive quyết định quyền chuyển giữa các domain trong tổ chức. Nếu Google trả `org_internal`/`access_denied` trước callback, cần quản trị Cloud/Workspace cho phép tài khoản domain mới sử dụng OAuth app và API executable.

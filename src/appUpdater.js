@@ -189,7 +189,25 @@ export function registerAppUpdater() {
   try {
     const receiptPath = path.join(app.getPath('userData'),'update-pending.json');
     const receipt = JSON.parse(fs.readFileSync(receiptPath,'utf8'));
-    if (receipt.version === app.getVersion()) {state.status='installed';state.installedVersion=receipt.version;fs.unlinkSync(receiptPath);}
+    if (receipt.version === app.getVersion()) {
+      state.status='installed';state.installedVersion=receipt.version;
+      // Keep rollback only until the new app has opened a working window.
+      setTimeout(async () => {
+        try {
+          if (!app.isPackaged || !BrowserWindow.getAllWindows().some(window => !window.isDestroyed() && !window.webContents.isLoading() && window.webContents.getURL())) return;
+          const target = installTarget();
+          const prefix = `${target}.backup-`;
+          if (receipt.target !== target || typeof receipt.backup !== 'string' || !receipt.backup.startsWith(prefix) || !/^\d+\.\d+\.\d+-\d+$/.test(receipt.backup.slice(prefix.length)) || path.dirname(receipt.backup) !== path.dirname(target)) return;
+          const stat = await fs.promises.lstat(receipt.backup).catch(error => { if (error.code !== 'ENOENT') throw error; return null; });
+          if (stat && (!stat.isDirectory() || stat.isSymbolicLink())) return;
+          if (stat) {
+            if (process.platform === 'darwin') await run('/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister',['-u',receipt.backup]).catch(()=>{});
+            await fs.promises.rm(receipt.backup,{recursive:true,force:true,maxRetries:5,retryDelay:200});
+          }
+          await fs.promises.unlink(receiptPath);
+        } catch { /* Retain receipt so cleanup can be attempted at next startup. */ }
+      },10000).unref();
+    }
     else {state.error='Lần cập nhật trước chưa được xác nhận. Xem update-result.txt trong dữ liệu app.';}
   } catch { /* No pending install. */ }
   ipcMain.handle('app-update-state',()=>({...state}));

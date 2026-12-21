@@ -3,10 +3,12 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import {workspaceDomains, workspaceUserAllowed, ownershipDomainsAllowed} from "./shared/workspace-domains.mjs";
 
 const CLIENT_ID = __GOOGLE_OAUTH_CLIENT_ID__;
 const CLIENT_SECRET = __GOOGLE_OAUTH_CLIENT_SECRET__;
 const WORKSPACE_DOMAIN = __GOOGLE_WORKSPACE_DOMAIN__;
+const ALLOWED_DOMAINS = workspaceDomains(WORKSPACE_DOMAIN);
 const CLOSURE_SHEET_URL = __CLOSURE_SHEET_URL__;
 const SCRIPT_DEPLOYMENT_ID = __APPS_SCRIPT_DEPLOYMENT_ID__;
 const QUEUE_SHEET = "_ClosureUploadQueue";
@@ -73,7 +75,7 @@ async function status() {
   const store = readStore();
   const result = {
     configured: clientConfigured(),
-    domain: WORKSPACE_DOMAIN || "",
+    domain: ALLOWED_DOMAINS.join(", "),
     signedIn: false,
     user: store.user || null,
     workspace: {
@@ -86,6 +88,7 @@ async function status() {
   try {
     const token = await accessToken();
     const user = await userInfo(token);
+    if (!workspaceUserAllowed(user, ALLOWED_DOMAINS)) return { ...result, user:null };
     writeStore({ ...readStore(), user });
     return { ...result, signedIn: true, user };
   } catch { return result; }
@@ -123,14 +126,14 @@ async function signIn() {
     server.listen(0, "127.0.0.1", () => {
       const redirectUri = `http://127.0.0.1:${server.address().port}/oauth/callback`;
       const auth = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-      auth.search = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: redirectUri, response_type: "code", scope: SCOPES.join(" "), access_type: "offline", prompt: "consent", state: oauthState, code_challenge: challenge, code_challenge_method: "S256", ...(WORKSPACE_DOMAIN ? { hd: WORKSPACE_DOMAIN } : {}) });
+      auth.search = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: redirectUri, response_type: "code", scope: SCOPES.join(" "), access_type: "offline", prompt: "consent", state: oauthState, code_challenge: challenge, code_challenge_method: "S256", ...(ALLOWED_DOMAINS.length === 1 ? { hd: ALLOWED_DOMAINS[0] } : {}) });
       shell.openExternal(auth.toString());
     });
     timer = setTimeout(() => { server.close(); reject(new Error("Google OAuth timeout.")); }, 180_000);
   });
   const user = await userInfo(tokens.access_token);
-  if (WORKSPACE_DOMAIN && !String(user.email || "").toLowerCase().endsWith(`@${WORKSPACE_DOMAIN.toLowerCase()}`)) {
-    throw new Error(`Chỉ chấp nhận tài khoản @${WORKSPACE_DOMAIN}.`);
+  if (!workspaceUserAllowed(user, ALLOWED_DOMAINS)) {
+    throw new Error(`Chỉ chấp nhận tài khoản Google Workspace đã xác minh: ${ALLOWED_DOMAINS.map(domain => `@${domain}`).join(', ')}.`);
   }
   writeStore({ tokens: encrypt(tokens), user });
   return { signedIn: true, user };
@@ -695,7 +698,7 @@ async function transferOwnership(payload, control) {
   const token = await accessToken();
   const user = await userInfo(token);
   if (email === user.email?.toLowerCase()) throw new Error("Email nhận đang là tài khoản đăng nhập.");
-  if (email.split("@")[1] !== user.email?.toLowerCase().split("@")[1]) throw new Error("Chỉ chuyển owner sang email cùng domain công ty.");
+  if (!ownershipDomainsAllowed(user.email, email)) throw new Error("Chỉ chuyển owner trong công ty (enotion.io / tekgon.com) hoặc cùng domain đăng nhập.");
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   const base = "https://www.googleapis.com/drive/v3/files";
   const resource = await json(`${base}/${kind === "sheet" ? sheetId : folderId}?fields=id,name,mimeType,driveId,ownedByMe&supportsAllDrives=true`, { headers });

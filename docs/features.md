@@ -9,7 +9,7 @@ Tick Animation, UI hoặc cả hai. Mỗi section có hai nguồn phải điền
 - **Link Drive · lấy link folder cho sheet**: nhập link hoặc dùng Browse Drive ở cả Animation/UI; popup dùng chung trang Chuyển owner (folder được chia sẻ, search, breadcrumb). Chọn folder sẽ lưu link và xoá kết quả scan cũ để scan lại. Chỉ tìm folder tương ứng để gắn link ở cột Folder.
 - **Local · nguồn thông tin và upload ảnh lên sheet**: đọc file, JSON Spine, kích thước ảnh và tạo thumbnail.
 
-Chọn đúng folder Animation/UI của game, ví dụ `9676_Animations` và `9676_UI_EN`. Tên folder category/asset local cần khớp Drive. `_Cocos` được bỏ qua trong luồng catalog. Có kiểm tra giới hạn folder để tránh scan nhầm cây thư mục quá lớn.
+Chọn đúng folder Animation/UI của game, ví dụ `9676_Animations` và `9676_UI_EN`. Tên folder category/asset local cần khớp Drive. `_Cocos` được nhận diện trong luồng scan local Animation. Có kiểm tra giới hạn folder để tránh scan nhầm cây thư mục quá lớn.
 
 Bấm Scan, xem tiến trình folder/file và thời gian hoàn tất. **Create / Update Sheet** chỉ enable sau khi scan có catalog. Có thể upload riêng từng tab, message ghi rõ tên tab đang chạy/đã xong.
 
@@ -54,6 +54,7 @@ Mỗi animation chọn skin, preview và trim khoảng thời gian. Có global d
 - GIF là định dạng palette và transparency giới hạn; VFX cần kiểm tra kết quả thực tế.
 - Single mặc định xuất tên Spine `.gif`; trùng tên được thêm hậu tố.
 - Dropdown **Nhóm GIF** trên từng item: Single, nhóm có sẵn, tạo nhóm mới. Có nhiều nhóm, đổi tên và xoá nhóm. Xoá đưa item về Single.
+- Item trong nhóm có **Slot** và **Layer**. Cùng Slot render chồng theo cùng gốc toạ độ, scale/căn chung cả cụm; layer thấp nằm dưới, cùng layer giữ thứ tự thêm. Shadow mặc định layer 0, item khác layer 1. Mỗi item mới mặc định slot riêng. Ví dụ 4 Symbol + 4 Shadow ghép thành 4 slot, đếm theo slot thay vì số Spine; **Slot / row** điều khiển số vị trí trên một hàng. Bounds lấy suốt animation để tránh crop chuyển động.
 - Một lượt export có thể gồm single và các nhóm được chọn. Nhóm có tên file riêng, cấu hình số object mỗi hàng.
 - Popup thành công có tổng kết và nút Upload GIF.
 
@@ -135,3 +136,7 @@ Phòng thử font giữ nút Chọn folder font ở header, không dùng footer 
 Sổ tay animation và Cảnh sát chính tả giữ nút thao tác tại vị trí cũ trong nội dung/header, không dùng footer cố định.
 
 Chuyển owner hiển thị tiến độ ngay tại section đang chạy: giai đoạn kiểm tra danh sách có thanh chờ và số folder/file đã tìm thấy; giai đoạn chuyển có số mục đã xử lý/tổng số, phần trăm, đường dẫn mục hiện tại và số folder/file đã chuyển. Mục không có quyền vẫn tính vào tiến độ đã xử lý nhưng không liệt kê riêng. Cancel hoạt động trong cả hai giai đoạn.
+
+### Cocos trong Animation
+
+Category `Cocos` hoặc `*_Cocos` (không phân biệt hoa/thường) tạo tab Cocos với Type Cocos. Mỗi folder asset là một dòng; scanner tìm đệ quy các folder `images`/`*_Images`, gom toàn bộ ảnh bên trong thành một khung Output Images. File Name liệt kê prefab; Description ghi số prefab và tên; bỏ `.meta`, cache và symlink. Cột Demo để trống cho team tự quay và bổ sung. Drive chỉ lấy link folder như các asset khác. Nếu category chứa trực tiếp Images/Prefabs thì dùng một dòng cho project đó.

@@ -1,5 +1,6 @@
 import "./index.css";
 import { mountPageActions } from "./pageActions.js";
+import { gifSlotNumber, defaultGifLayer, gifSlotGroups, unionGifBounds, fitGifSlot } from "./shared/gif-slots.mjs";
 import { createFontLab } from "./fontLab.js";
 import mascotIcon from "../assets/icon-mascot-transparent.png";
 import mascotSuccess from "../assets/mascot-success-face.png";
@@ -681,7 +682,7 @@ function renderCatalog() {
   const hasSource = w.useUi && Boolean(w.sourceFolderUrl.trim());
   const sourceCard = hasSource ? `<article><header><div><b>SOURCE</b><span>Source PSD / Spine</span></div><div class="catalog-tab-actions"><strong>10</strong><button data-do="upload-source-tab" ${!sheetConfigured || w.busy ? "disabled" : ""}>Upload</button></div></header><ol><li><span>PSD</span><small>7 dòng</small></li><li><span>SPINE</span><small>3 dòng</small></li></ol></article>` : "";
   const preview = catalog
-    ? `<div class="catalog-summary"><div><strong>${esc(catalog.rootName)}</strong><span>${catalog.tabs.length + (hasSource ? 1 : 0)} tabs · ${catalog.tabs.reduce((sum, tab) => sum + tab.items.length, 0)} items</span></div>${w.busy ? `<progress max="1" value="${w.progress}"></progress>` : ""}</div><div class="catalog-tabs">${sourceCard}${catalog.tabs.map((tab, tabIndex) => `<article><header><div><b>${esc(tab.title)}</b><span>${tab.source === "ui" ? "UI images" : "Animation assets"}</span></div><div class="catalog-tab-actions"><strong>${tab.items.length}</strong><button data-do="upload-catalog-tab" data-tab-index="${tabIndex}" ${!sheetConfigured || w.busy ? "disabled" : ""}>Upload</button></div></header><ol>${tab.items.slice(0, 8).map((item) => `<li><span>${esc(item.name)}</span>${item.group ? `<small>${esc(item.group)}</small>` : ""}</li>`).join("")}${tab.items.length > 8 ? `<li class="more">+${tab.items.length - 8} more</li>` : ""}</ol></article>`).join("")}</div>`
+    ? `<div class="catalog-summary"><div><strong>${esc(catalog.rootName)}</strong><span>${catalog.tabs.length + (hasSource ? 1 : 0)} tabs · ${catalog.tabs.reduce((sum, tab) => sum + tab.items.length, 0)} items</span></div>${w.busy ? `<progress max="1" value="${w.progress}"></progress>` : ""}</div><div class="catalog-tabs">${sourceCard}${catalog.tabs.map((tab, tabIndex) => `<article><header><div><b>${esc(tab.title)}</b><span>${tab.assetType === "cocos" ? "Cocos assets" : tab.source === "ui" ? "UI images" : "Animation assets"}</span></div><div class="catalog-tab-actions"><strong>${tab.items.length}</strong><button data-do="upload-catalog-tab" data-tab-index="${tabIndex}" ${!sheetConfigured || w.busy ? "disabled" : ""}>Upload</button></div></header><ol>${tab.items.slice(0, 8).map((item) => `<li><span>${esc(item.name)}</span>${item.group ? `<small>${esc(item.group)}</small>` : ""}</li>`).join("")}${tab.items.length > 8 ? `<li class="more">+${tab.items.length - 8} more</li>` : ""}</ol></article>`).join("")}</div>`
     : `<div class="module-empty"><b>${w.busy ? "Đang scan nguồn asset" : "Chưa có kết quả Scan"}</b><span>${w.busy ? "Tiến trình đang được cập nhật ở phía trên. Thời gian phụ thuộc số folder và tốc độ Drive." : "Tick Animation hoặc UI, nhập link Drive và chọn folder local tương ứng, rồi bấm Scan."}</span></div>`;
 app.innerHTML = `${appNav()}<main class="module-page"><header class="module-header"><div><h1>Tạo Sheet</h1><p>Đọc cấu trúc Animation/UI_EN trên máy và tạo tab closure tự động.</p></div>${actions}</header>${featureLoginNotice()}${workspaceSettings()}<section class="drive-source catalog-sources">${[["useAnimation","animationPath","animationDrive","Animation"],["useUi","uiPath","uiDrive","UI"]].map(([toggle,key,drive,label]) => `<section class="catalog-source"><label class="catalog-source-toggle"><input type="checkbox" data-catalog-toggle="${toggle}" ${w[toggle] ? "checked" : ""} ${w.busy ? "disabled" : ""}> ${label}</label><div class="catalog-source-option"><label><span class="source-label">Link Drive · lấy link folder cho sheet <button type="button" class="source-info" aria-label="Thông tin nguồn Drive">i<span class="source-info-tooltip" role="tooltip">Drive chỉ dùng để tìm link folder tương ứng và ghi vào cột Folder trên Sheet. App không tải JSON hay ảnh từ Drive.</span></button></span><div class="catalog-source-path"><input data-workspace="${drive}" value="${esc(w[drive])}" ${!w[toggle] || w.busy ? "disabled" : ""}><button type="button" class="copy-sheet-action" data-do="pick-catalog-drive-folder" data-source="${drive}" ${!w[toggle] || w.busy ? "disabled" : ""}>Browse Drive</button></div></label></div><div class="catalog-source-option"><label><span class="source-label">Local · nguồn thông tin và upload ảnh lên sheet <button type="button" class="source-info" aria-label="Thông tin nguồn Local">i<span class="source-info-tooltip" role="tooltip">App scan thông tin asset từ local và điều chỉnh size, quality ảnh thành thumbnail để upload lên Sheet. Tên folder local cần khớp với Drive.</span></button></span></label><div class="catalog-source-path"><input data-workspace="${key}" value="${esc(w[key])}" ${!w[toggle] || w.busy ? "disabled" : ""}><button data-do="pick-catalog-source" data-source="${key}" ${!w[toggle] || w.busy ? "disabled" : ""}>Browse</button></div></div>${toggle === "useUi" ? `<div class="catalog-source-option"><label><span>Link folder source · không bắt buộc</span><input data-workspace="sourceFolderUrl" value="${esc(w.sourceFolderUrl)}" placeholder="Link folder Drive chứa source PSD / Spine" ${!w[toggle] || w.busy ? "disabled" : ""}></label></div>` : ""}</section>`).join("")}</section><div class="module-actions catalog-scan-actions"><button class="primary-action" data-do="scan-local" ${w.busy || !(w.useAnimation || w.useUi) || (w.useAnimation && (!w.animationPath || !w.animationDrive)) || (w.useUi && (!w.uiPath || !w.uiDrive)) ? "disabled" : ""}>${w.busy && !w.catalogOperation ? "Scanning…" : "Scan"}</button><button class="primary-action" data-do="create-catalog" ${!catalog || !sheetConfigured || w.busy ? "disabled" : ""}>Create / Update Sheet</button>${w.catalogOperation ? `<button class="copy-sheet-action" data-do="cancel-catalog" ${w.catalogCancelled ? "disabled" : ""}>${w.catalogCancelled ? "Đang huỷ…" : "Cancel"}</button>` : ""}</div>${pageNotice()}<section class="catalog-preview">${preview}</section></main>`;
 }
@@ -831,9 +832,9 @@ function renderExporter() {
   <section class="toolbar"><label><span>Source folder</span><div><input data-source value="${esc(state.source)}" placeholder="Folder chứa Spine..."><button data-do="source">${icon("folder")}</button></div></label><button class="scan" data-do="scan" ${state.scanning ? "disabled" : ""}>${state.scanning ? "Scanning…" : "Scan"}</button><i></i><label><span>GIF output</span><div><input data-output value="${esc(state.output)}" placeholder="Folder lưu GIF..."><button data-do="output">${icon("folder")}</button></div></label></section>
   ${state.error ? `<div class="notice error">${esc(state.error)}</div>` : ""}${state.status ? `<div class="notice ok">${esc(state.status)}</div>` : ""}
   <section class="batch-tools"><label><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><input data-search value="${esc(state.search)}" placeholder="Search Spine hoặc animation..."></label><button class="clear-search ${state.search ? "" : "hidden"}" data-do="clear-search">Clear</button><span></span><button class="check-first" data-do="check-first" ${state.files.length ? "" : "disabled"}>Check All <b>${state.files.filter((file) => file.animations.length).length}</b></button><button class="uncheck-all" data-do="uncheck-all" ${count ? "" : "disabled"}>Uncheck all <b>${count || ""}</b></button></section>
-<section class="gif-group-list">${state.gifGroups.map((group,index) => `<div><strong>${esc(group.name)}.gif</strong><span>${group.members.length} anim</span><button class="edit-gif-group" data-do="edit-gif-group" data-index="${index}" ${state.exporting ? "disabled" : ""}>Sửa tên</button><button title="Xoá nhóm, đưa item về Single" aria-label="Xoá nhóm" data-do="remove-gif-group" data-index="${index}" ${state.exporting ? "disabled" : ""}>×</button></div>`).join("")}</section>
+<section class="gif-group-list">${state.gifGroups.map((group,index) => `<div><strong>${esc(group.name)}.gif</strong><span>${group.members.length} anim · ${new Set(group.members.map((member,index)=>gifSlotNumber(member.slot,index+1))).size} slot</span><button class="edit-gif-group" data-do="edit-gif-group" data-index="${index}" ${state.exporting ? "disabled" : ""}>Sửa tên</button><button title="Xoá nhóm, đưa item về Single" aria-label="Xoá nhóm" data-do="remove-gif-group" data-index="${index}" ${state.exporting ? "disabled" : ""}>×</button></div>`).join("")}</section>
   <section class="workspace"><div class="headrow"><span>Spine asset</span><span>Animations · chọn skin và animation để export</span></div><div class="groups">${visible.length ? visible.map(groupView).join("") : emptyView(Boolean(state.search))}</div></section>
-  <footer><div class="progress"><div><span>${state.exporting ? esc(state.status) : `${count} animation ready`}</span><strong>${state.exporting ? `${Math.round(state.progress * 100)}%` : (state.exportMode !== "single") ? "GROUP · AUTO OPTIMIZE" : "AUTO CROP · MAX 0.5 MB"}</strong></div><aside><em style="width:${state.exporting ? state.progress * 100 : 0}%"></em></aside></div><label class="export-option"><span>All duration</span><select data-role="global-duration">${GLOBAL_DURATIONS.map((value) => `<option value="${value}" ${state.globalDuration === value ? "selected" : ""}>${value}s</option>`).join("")}</select></label><label class="export-option"><span>Object size</span><select data-role="object-size">${OBJECT_SIZES.map((value) => `<option value="${value}" ${state.objectSize === value ? "selected" : ""}>${value}%</option>`).join("")}</select></label><label class="export-option"><span>Padding</span><select data-role="crop-padding"><option value="4" ${state.cropPadding === 4 ? "selected" : ""}>4 px</option><option value="8" ${state.cropPadding === 8 ? "selected" : ""}>8 px</option><option value="16" ${state.cropPadding === 16 ? "selected" : ""}>16 px</option><option value="24" ${state.cropPadding === 24 ? "selected" : ""}>24 px</option></select></label>${state.gifGroups.length ? `<label class="export-option"><span>Object / row</span><select data-role="group-per-row">${[2, 3, 4, 5, 6].map((value) => `<option value="${value}" ${state.groupPerRow === value ? "selected" : ""}>${value}</option>`).join("")}</select></label>` : ""}<div class="export-option gif-opt-option"><span>Opt</span><label class="checker-export"><input type="checkbox" data-role="optimize-gif" ${state.optimizeGif ? "checked" : ""}><span>Optimize</span></label></div><label class="export-option"><span>Background</span><select data-role="gif-background-mode" ${state.exporting ? "disabled" : ""}>${[["checker","Nền caro"],["transparent","Trong suốt"],["color","Màu nền"]].map(([value,label]) => `<option value="${value}" ${state.backgroundMode === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>${state.backgroundMode === "color" ? `<label class="export-option gif-color-option"><span>Màu nền</span><input type="color" data-role="gif-background-color" value="${state.backgroundColor}" aria-label="Chọn màu nền GIF" ${state.exporting ? "disabled" : ""}></label>` : ""}<button class="export" data-do="export" ${!count || state.exporting ? "disabled" : ""}>${icon("export")} ${state.exporting ? "Exporting…" : `Export GIF`}</button></footer>
+  <footer><div class="progress"><div><span>${state.exporting ? esc(state.status) : `${count} animation ready`}</span><strong>${state.exporting ? `${Math.round(state.progress * 100)}%` : (state.exportMode !== "single") ? "GROUP · AUTO OPTIMIZE" : "AUTO CROP · MAX 0.5 MB"}</strong></div><aside><em style="width:${state.exporting ? state.progress * 100 : 0}%"></em></aside></div><label class="export-option"><span>All duration</span><select data-role="global-duration">${GLOBAL_DURATIONS.map((value) => `<option value="${value}" ${state.globalDuration === value ? "selected" : ""}>${value}s</option>`).join("")}</select></label><label class="export-option"><span>Object size</span><select data-role="object-size">${OBJECT_SIZES.map((value) => `<option value="${value}" ${state.objectSize === value ? "selected" : ""}>${value}%</option>`).join("")}</select></label><label class="export-option"><span>Padding</span><select data-role="crop-padding"><option value="4" ${state.cropPadding === 4 ? "selected" : ""}>4 px</option><option value="8" ${state.cropPadding === 8 ? "selected" : ""}>8 px</option><option value="16" ${state.cropPadding === 16 ? "selected" : ""}>16 px</option><option value="24" ${state.cropPadding === 24 ? "selected" : ""}>24 px</option></select></label>${state.gifGroups.length ? `<label class="export-option"><span>Slot / row</span><select data-role="group-per-row">${[2, 3, 4, 5, 6].map((value) => `<option value="${value}" ${state.groupPerRow === value ? "selected" : ""}>${value}</option>`).join("")}</select></label>` : ""}<div class="export-option gif-opt-option"><span>Opt</span><label class="checker-export"><input type="checkbox" data-role="optimize-gif" ${state.optimizeGif ? "checked" : ""}><span>Optimize</span></label></div><label class="export-option"><span>Background</span><select data-role="gif-background-mode" ${state.exporting ? "disabled" : ""}>${[["checker","Nền caro"],["transparent","Trong suốt"],["color","Màu nền"]].map(([value,label]) => `<option value="${value}" ${state.backgroundMode === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>${state.backgroundMode === "color" ? `<label class="export-option gif-color-option"><span>Màu nền</span><input type="color" data-role="gif-background-color" value="${state.backgroundColor}" aria-label="Chọn màu nền GIF" ${state.exporting ? "disabled" : ""}></label>` : ""}<button class="export" data-do="export" ${!count || state.exporting ? "disabled" : ""}>${icon("export")} ${state.exporting ? "Exporting…" : `Export GIF`}</button></footer>
   <aside class="preview ${state.active ? "open" : ""}"><div class="preview-title"><div><strong data-preview-name>Preview</strong><span>Loop theo đúng timeframe và skin đã chọn</span></div><div class="preview-actions"><button data-do="toggle-preview" title="Play/Pause">${state.previewPaused ? "▶" : "Ⅱ"}</button><button data-do="close" title="Đóng preview">×</button></div></div><div data-canvas class="canvas"></div>${previewTrimView()}</aside></main>`;
   mountStage();
 }
@@ -856,7 +857,21 @@ function animView(f, a) {
         )
         .join("")
     : '<option value="">Default</option>';
-  return `<div class="anim ${c.selected ? "selected" : ""} ${state.active === k ? "active" : ""}" data-key="${esc(k)}"><label class="check" title="Chọn animation để export GIF"><input type="checkbox" data-role="select" ${c.selected ? "checked" : ""}><span></span></label><div class="anim-name"><b>◆</b><strong>${esc(a)}</strong></div><label class="skin"><span>Skin</span><select data-role="skin" ${f.skins?.length ? "" : "disabled"}>${skinOptions}</select></label><label class="anim-group-select"><span>Nhóm GIF</span><select data-role="anim-gif-group" ${state.exporting ? "disabled" : ""}><option value="">Single</option>${state.gifGroups.map((group,index) => `<option value="${index}" ${group.members.some((member) => member.key === k) ? "selected" : ""}>${esc(group.name)}</option>`).join("")}<option value="new">+ Tạo nhóm mới</option></select></label><div class="row-progress" data-trim-editor data-key="${esc(k)}"><div><span>${fmt(c.start)}</span><output>${fmt(c.end)}</output></div><section style="--a:${(c.start / max) * 100}%;--b:${(c.end / max) * 100}%"><i></i><b></b><input type="range" data-role="start" min="0" max="${max}" step=".01" value="${c.start}"><input type="range" data-role="end" min="0" max="${max}" step=".01" value="${c.end}"></section></div><button class="preview-row-btn" data-do="preview">Preview</button></div>`;
+  return `<div class="anim ${c.selected ? "selected" : ""} ${state.active === k ? "active" : ""}" data-key="${esc(k)}"><label class="check" title="Chọn animation để export GIF"><input type="checkbox" data-role="select" ${c.selected ? "checked" : ""}><span></span></label><div class="anim-name"><b>◆</b><strong>${esc(a)}</strong></div><label class="skin"><span>Skin</span><select data-role="skin" ${f.skins?.length ? "" : "disabled"}>${skinOptions}</select></label>${gifGroupControls(k)}<div class="row-progress" data-trim-editor data-key="${esc(k)}"><div><span>${fmt(c.start)}</span><output>${fmt(c.end)}</output></div><section style="--a:${(c.start / max) * 100}%;--b:${(c.end / max) * 100}%"><i></i><b></b><input type="range" data-role="start" min="0" max="${max}" step=".01" value="${c.start}"><input type="range" data-role="end" min="0" max="${max}" step=".01" value="${c.end}"></section></div><button class="preview-row-btn" data-do="preview">Preview</button></div>`;
+}
+
+function gifGroupControls(key) {
+  const group = state.gifGroups.find(group=>group.members.some(member=>member.key===key));
+  const index = group?.members.findIndex(member=>member.key===key) ?? -1;
+  const member = group?.members[index];
+  const slot = member ? gifSlotNumber(member.slot,index+1) : 1;
+  const layer = member?.layer ?? defaultGifLayer(findItem(key)?.file.fileName);
+  const maxSlot = group ? Math.max(group.members.length,...group.members.map((member,index)=>gifSlotNumber(member.slot,index+1))) : 1;
+  return `<div class="anim-group-controls"><label class="anim-group-select"><span>Nhóm GIF</span><select data-role="anim-gif-group" ${state.exporting?'disabled':''}><option value="">Single</option>${state.gifGroups.map((candidate,index)=>`<option value="${index}" ${candidate===group?'selected':''}>${esc(candidate.name)}</option>`).join('')}<option value="new">+ Tạo nhóm mới</option></select></label>${group?`<div class="anim-slot-controls"><label><span>Slot</span><select data-role="anim-gif-slot" aria-label="Slot trong nhóm GIF" ${state.exporting?'disabled':''}>${Array.from({length:maxSlot},(_,index)=>`<option value="${index+1}" ${slot===index+1?'selected':''}>${index+1}</option>`).join('')}</select></label><label><span>Layer</span><select data-role="anim-gif-layer" aria-label="Layer Trên hoặc Layer Dưới" title="Layer Trên nằm trước, Layer Dưới nằm sau" ${state.exporting?'disabled':''}>${[[1,'Layer Trên'],[0,'Layer Dưới']].map(([value,label])=>`<option value="${value}" ${(Number(layer)>0?1:0)===value?'selected':''}>${label}</option>`).join('')}</select></label></div>`:''}</div>`;
+}
+function addGifGroupMember(group,key) {
+  const nextSlot = Math.max(0,...group.members.map((member,index)=>gifSlotNumber(member.slot,index+1)))+1;
+  group.members.push({key,slot:nextSlot,layer:defaultGifLayer(findItem(key)?.file.fileName)});
 }
 
 function previewTrimView() {
@@ -1146,39 +1161,42 @@ async function encodeCombined(list) {
   stage.app.ticker.stop();
   try {
     const loaded = [];
-    const columns = Math.min(state.groupPerRow, list.length);
-    const rows = Math.ceil(list.length / columns);
+    const slots = gifSlotGroups(list);
+    const columns = Math.min(state.groupPerRow, slots.length);
+    const rows = Math.ceil(slots.length / columns);
     const cellWidth = width / columns;
     const cellHeight = height / rows;
-    for (let index = 0; index < list.length; index += 1) {
-      const item = list[index];
-      const spine = await stage.loadSpine(item.file);
-      if (item.config.skin) SpineStage.setSkin(spine, item.config.skin);
-      SpineStage.playAnimation(spine, item.animation, false);
-      SpineStage.seek(spine, item.config.start);
-      const bounds = spine.getLocalBounds();
-      const scale = Math.min(
-        ((cellWidth - state.cropPadding * 2) * (renderObjectSize() / 100)) /
-          Math.max(1, bounds.width),
-        ((cellHeight - state.cropPadding * 2) * (renderObjectSize() / 100)) /
-          Math.max(1, bounds.height),
-      );
-      spine.scale.set(clamp(scale, 0.03, 8));
-      const column = index % columns;
-      const row = Math.floor(index / columns);
-      stage.centerSpineAt(
-        spine,
-        column * cellWidth + cellWidth / 2,
-        row * cellHeight + cellHeight / 2,
-      );
-      loaded.push({ item, spine });
+    const loadedSlots = [];
+    for (const slot of slots) {
+      const members=[];
+      for (const item of slot.members) {
+        const spine = await stage.loadSpine(item.file);
+        if (item.config.skin) SpineStage.setSkin(spine, item.config.skin);
+        SpineStage.playAnimation(spine, item.animation, false);
+        SpineStage.seek(spine, item.config.start);
+        const entry={item,spine};members.push(entry);loaded.push(entry);
+      }
+      loadedSlots.push({members,bounds:null});
     }
-    const duration = Math.max(
-      ...list.map((item) =>
-        Math.max(0.05, item.config.end - item.config.start),
-      ),
-    );
-    const frameCount = Math.max(2, Math.round(duration * FPS));
+    const duration = Math.max(...list.map(item=>Math.max(0.05,item.config.end-item.config.start)));
+    const frameCount = Math.max(2,Math.round(duration*FPS));
+    // All members retain their authored origin. Measure the whole slot before
+    // applying a shared scale/translation, including movement throughout animation.
+    for (let frame=0;frame<frameCount;frame++) {
+      const elapsed=frame/FPS;
+      for (const slot of loadedSlots) for (const {item,spine} of slot.members) {
+        const length=Math.max(0.01,item.config.end-item.config.start);
+        SpineStage.seek(spine,item.config.start+(elapsed%length));
+        slot.bounds=unionGifBounds(slot.bounds,spine.getLocalBounds());
+      }
+    }
+    loadedSlots.forEach((slot,index)=>{
+      const transform=fitGifSlot(slot.bounds,{x:index%columns*cellWidth,y:Math.floor(index/columns)*cellHeight,width:cellWidth,height:cellHeight},state.cropPadding,renderObjectSize());
+      for (const {spine} of slot.members) {
+        spine.scale.set(transform.scale);
+        spine.position.set(transform.x,transform.y);
+      }
+    });
     let pixelBounds = null;
     for (let frame = 0; frame < frameCount; frame += 1) {
       const elapsed = frame / FPS;
@@ -1272,10 +1290,10 @@ async function exportAll() {
       }
     }
     for (const savedGroup of activeGroups) {
-      const groupItems = savedGroup.members.map((member) => {
+      const groupItems = savedGroup.members.map((member,index) => {
         const item = findItem(member.key);
         if (!item) throw new Error(`Nhóm ${savedGroup.name} có asset không còn trong kết quả Scan. Hãy tạo lại nhóm.`);
-        return item;
+        return {...item,groupSlot:gifSlotNumber(member.slot,index+1),groupLayer:member.layer == null ? defaultGifLayer(item.file.fileName) : Number(member.layer)>0?1:0};
       });
       const group = await encodeCombined(groupItems);
       const base = clean(savedGroup.name.trim().replace(/\.gif$/i, "")) || "anim_group";
@@ -1340,7 +1358,7 @@ app.addEventListener("click", async (e) => {
       state.gifGroups.forEach((group) => { group.members = group.members.filter((member) => member.key !== key); });
       let group = state.gifGroups.find((group) => group.name.toLowerCase() === name.toLowerCase());
       if (!group) { group = { name, members: [] }; state.gifGroups.push(group); }
-      group.members.push({ key }); chosen[0].config.selected = true;
+      addGifGroupMember(group, key); chosen[0].config.selected = true;
       dialog.close(); render();
     };
     document.body.append(dialog); dialog.showModal(); dialog.querySelector("input").select();
@@ -1664,8 +1682,8 @@ app.addEventListener("click", async (e) => {
             images: images.map((item) => ({
               sheetName: item.tab,
               cell: `${item.column}${item.row}`,
-              localPath: item.kind === "spine" ? undefined : item.localPath,
-              localPaths: item.kind === "spine" ? item.pngPaths : item.previewPaths,
+              localPath: ["spine", "cocos"].includes(item.kind) ? undefined : item.localPath,
+              localPaths: ["spine", "cocos"].includes(item.kind) ? item.pngPaths : item.previewPaths,
               driveImages: item.driveImages,
               kind: item.kind,
               fileName: item.name,
@@ -1787,7 +1805,7 @@ app.addEventListener("click", async (e) => {
       item.config.selected = false;
     });
     state.files.forEach((file) => {
-      const firstAnimation = file.animations.find((name) => name.toLowerCase().includes("idle")) || file.animations[0];
+      const firstAnimation = file.animations.find((name) => name.toLowerCase() === "idle") || file.animations.find((name) => name.toLowerCase().includes("idle")) || file.animations[0];
       if (firstAnimation) configOf(file, firstAnimation).selected = true;
     });
     render();
@@ -1872,6 +1890,16 @@ app.addEventListener("input", (e) => {
     trim(t.closest("[data-trim-editor]"), t.dataset.role, t.value);
 });
 app.addEventListener("change", (e) => {
+  if (["anim-gif-slot", "anim-gif-layer"].includes(e.target.dataset.role)) {
+    if (state.exporting) return;
+    const key=e.target.closest('.anim').dataset.key;
+    const group=state.gifGroups.find(group=>group.members.some(member=>member.key===key));
+    const member=group?.members.find(member=>member.key===key);
+    if (!member) return;
+    if (e.target.dataset.role === 'anim-gif-slot') member.slot=gifSlotNumber(e.target.value);
+    else member.layer=Number(e.target.value)>0?1:0;
+    render();return;
+  }
   if (e.target.dataset.role === "anim-gif-group") {
     const key = e.target.closest(".anim").dataset.key;
     const item = findItem(key);
@@ -1882,7 +1910,7 @@ app.addEventListener("change", (e) => {
     }
     const group = e.target.value === "" ? null : state.gifGroups[Number(e.target.value)];
     state.gifGroups.forEach((candidate) => { candidate.members = candidate.members.filter((member) => member.key !== key); });
-    if (group) { group.members.push({ key }); item.config.selected = true; }
+    if (group) { addGifGroupMember(group, key); item.config.selected = true; }
     render(); return;
   }
   if (e.target.dataset.catalogPath) {

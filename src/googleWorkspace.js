@@ -369,7 +369,7 @@ async function createCatalog(sheetUrl, catalog, operationId) {
       }
       const fileNames = item.fileNames?.join("\n") || item.spineFileName || (!isUi && item.localPath && fs.existsSync(item.localPath)
         ? fs.readdirSync(item.localPath, { withFileTypes: true }).filter((entry) => entry.isFile() && !entry.name.startsWith(".") && !/\.meta$/i.test(entry.name)).map((entry) => entry.name).sort().join("\n") : item.name);
-      return [index + 1, isUi ? item.type || "Static" : "Spine", "", item.driveFolderUrl ? item.driveFolderName || item.group || tab.sourceName : "", fileNames, ...(isUi ? [dimensions] : []), "DONE", isUi ? "" : item.description || "", ""];
+      return [index + 1, item.type || (isUi ? "Static" : "Spine"), "", item.driveFolderUrl ? item.driveFolderName || item.group || tab.sourceName : "", fileNames, ...(isUi ? [dimensions] : []), "DONE", isUi ? "" : item.description || "", ""];
     })];
     while (isUi && values.length < (tab.views || []).length + 1) values.push(Array(columns.length).fill(""));
     stage = `Ghi dữ liệu tab ${title}`;
@@ -465,7 +465,7 @@ function spinePreviewPayload(item) {
     if (hashes.has(hash)) return false;
     hashes.add(hash); return true;
   });
-  if (!paths.length) throw new Error("Folder Spine không có PNG để tạo preview.");
+  if (!paths.length) throw new Error("Folder không có ảnh để tạo preview.");
   const columns = Math.ceil(Math.sqrt(paths.length));
   const rows = Math.ceil(paths.length / columns);
   const width = 276, height = 220;

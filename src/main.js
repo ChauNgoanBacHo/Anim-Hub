@@ -13,6 +13,7 @@ import path from "node:path";
 import http from "node:http";
 import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
+import { scanCocosCategory } from "./shared/cocos-catalog.mjs";
 import { parseBitmapFont } from "./shared/bitmap-font.mjs";
 import { registerAppUpdater } from "./appUpdater.js";
 import started from "electron-squirrel-startup";
@@ -182,8 +183,12 @@ function scanLocalCatalog(rootPath, options = {}) {
   const tabs = [];
   if (animation) {
     const animationPath = path.join(rootPath, animation.name);
-    for (const category of directoryEntries(animationPath).filter((entry) => entry.isDirectory() && !/_Cocos$/i.test(entry.name))) {
+    for (const category of directoryEntries(animationPath).filter((entry) => entry.isDirectory())) {
       const categoryPath = path.join(animationPath, category.name);
+      if (/(?:^|_)cocos$/i.test(category.name)) {
+        tabs.push({ title:stripProjectPrefix(category.name), source:"animation", sourceName:category.name, assetType:"cocos", items:scanCocosCategory(categoryPath) });
+        continue;
+      }
       const items = directoryEntries(categoryPath)
         .filter((entry) => entry.isDirectory())
         .flatMap((entry) => {

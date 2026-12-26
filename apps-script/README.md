@@ -74,3 +74,9 @@ Nếu domain chặn Apps Script API hoặc app chưa được phép trên OAuth 
 Sheet riêng không dùng trigger của chủ script: app gọi worker từng lượt khoảng 25 giây rồi đọc tiến độ, tiếp tục đến khi xong. Chỉ job được yêu cầu được xử lý. Đóng app sẽ dừng các lượt tiếp theo, lượt đang chạy có thể hoàn tất; Cancel đánh dấu queue để worker bỏ qua các ảnh chưa xử lý. Lỗi giữa chừng giữ những ảnh đã chèn thành công.
 
 Tài liệu Google: https://developers.google.com/apps-script/api/how-tos/execute
+
+## Ảnh trong ô ở Output Images
+
+`replaceImageAtCell` ghi ảnh tĩnh ở cột C (Output Images) bằng `SpreadsheetApp.newCellImage()` và `Range.setValue()`. Nguồn là data URI dựng từ byte đã có trong queue; không tạo file công khai hay công thức `IMAGE(url)`. Ảnh nổi cũ ở cùng ô chỉ bị xoá sau khi ảnh trong ô ghi thành công. Ảnh GIF vẫn chèn nổi để giữ animation, kể cả sheet legacy dùng cột C cho GIF; các ảnh Demo/Description ngoài cột C giữ cách chèn hiện tại.
+
+Cập nhật `Code.gs` và Save cho trigger Sheet gốc; cập nhật **New version** của API executable hiện có để Sheet riêng nhận thay đổi. Upload lại tab/ảnh để chuyển những preview cũ sang ảnh trong ô. Không đổi schema queue và không yêu cầu build app chỉ cho thay đổi này. Đã kiểm tra bằng mock Apps Script; cần xác nhận thực tế trên Google sau khi deploy.

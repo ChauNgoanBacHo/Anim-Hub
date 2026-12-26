@@ -30,8 +30,8 @@ Section UI có ô Link folder source không bắt buộc. Khi có link và uploa
 - Animation: một hàng cho một folder chứa Spine; nhiều skeleton cùng folder được gom một hàng. File Name liệt kê file không phải `.meta`. Description ghi từng skeleton, anim và số skin, dạng `File 9676_Symbol_2 có 8 anim:`. UI Description để trống.
 - Output Images của Spine lấy PNG trong folder; ảnh có nội dung trùng được loại trùng trước khi ghép thumbnail. Không render animation ở cột này.
 - UI bitmap font: PNG có file `.fnt` cùng tên hoặc được khai báo trong page của `.fnt` có Type `Bitmap Font`; File Name liệt kê `.fnt` và PNG tương ứng.
-- UI gom các file cùng button theo Normal → Pressed → Hover → Disable/Disabled. Output Images hiển thị các state trong cùng ô; File Name liệt kê các file.
-- Ngoại lệ folder `*_BigWin-JPWin-TotalWin`: so khớp `bigwin-jpwin-totalwin` không phân biệt hoa thường, giữ nguyên tên hiển thị; mọi ảnh (kể cả View) là item Static riêng ở Output Images, không đưa sang Demo.
+- UI gom các file cùng button theo Active → Normal → Pressed → Hover → Disable/Disabled. Output Images chỉ hiện một ảnh đại diện, ưu tiên Active rồi Normal (thiếu thì lấy trạng thái tiếp theo); File Name vẫn liệt kê đủ các file, không ghép ảnh state thành một khung.
+- Ngoại lệ folder `*_BigWin-JPWin-TotalWin`: so khớp `bigwin-jpwin-totalwin` không phân biệt hoa thường, giữ nguyên tên hiển thị; mỗi ảnh là item Static riêng. Chỉ tên dạng `gameid_View...` (ví dụ `9676_View_BigWin_1.jpg`) đưa ảnh sang Description/Note; ảnh còn lại như `9676_Background_Jackpot.png` giữ ở Output Images. Không đưa View của folder này sang Demo.
 - Ảnh UI có tên `_View_` chuyển sang Demo, không tính như item bình thường. Demo của Animation dùng GIF upload ở feature 3.
 
 ### Ghi và huỷ
@@ -140,3 +140,5 @@ Chuyển owner hiển thị tiến độ ngay tại section đang chạy: giai �
 ### Cocos trong Animation
 
 Category `Cocos` hoặc `*_Cocos` (không phân biệt hoa/thường) tạo tab Cocos với Type Cocos. Mỗi folder asset là một dòng; scanner tìm đệ quy các folder `images`/`*_Images`, gom toàn bộ ảnh bên trong thành một khung Output Images. File Name liệt kê prefab; Description ghi số prefab và tên; bỏ `.meta`, cache và symlink. Cột Demo để trống cho team tự quay và bổ sung. Drive chỉ lấy link folder như các asset khác. Nếu category chứa trực tiếp Images/Prefabs thì dùng một dòng cho project đó.
+
+Ảnh tĩnh trong Output Images được ghi thành giá trị ảnh trong ô (Image in cell), tránh kéo lệch như ảnh nổi. GIF Demo vẫn dùng ảnh nổi để giữ animation. Cần cập nhật bản triển khai Apps Script và upload lại để chuyển các preview cũ.

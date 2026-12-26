@@ -88,13 +88,36 @@ function replaceImageAtCell(context, a1, blob, title) {
   const range = sheet.getRange(a1);
   const row = range.getRow();
   const column = range.getColumn();
-  const compactWinPreview = column === 8 && sheet.getName().replace(/^\d+_/, '').toLowerCase() === 'bigwin-jpwin-totalwin';
-  // Remove previews previously uploaded to Output Images when migrating this layout.
-  if (compactWinPreview) {
-    (context.images[row + ':3'] || []).forEach(function(oldImage) { oldImage.remove(); });
-    context.images[row + ':3'] = [];
+  const specialWinTab = sheet.getName().replace(/^\d+_/, '').toLowerCase() === 'bigwin-jpwin-totalwin';
+  const compactWinPreview = column === 8 && specialWinTab;
+  function removePreviousWinColumn() {
+    if (!specialWinTab || (column !== 3 && column !== 8)) return;
+    const previousKey = row + ':' + (column === 3 ? 8 : 3);
+    (context.images[previousKey] || []).forEach(function(oldImage) { oldImage.remove(); });
+    context.images[previousKey] = [];
   }
   const key = row + ':' + column;
+  const mimeType = String(blob.getContentType() || '').toLowerCase().split(';')[0].trim();
+  if (column === 3 && mimeType !== 'image/gif') {
+    // Store the image as a cell value. Use the bytes already in the private queue;
+    // no public Drive file or IMAGE(url) formula is needed.
+    const cellImage = SpreadsheetApp.newCellImage()
+      .setSourceUrl('data:' + (mimeType || 'image/png') + ';base64,' + Utilities.base64Encode(blob.getBytes()))
+      .setAltTextTitle(title || 'Closure preview')
+      .build();
+    range.setValue(cellImage);
+    removePreviousWinColumn();
+    // Only remove the previous floating preview after the new value was written.
+    (context.images[key] || []).forEach(function(image) { image.remove(); });
+    context.images[key] = [];
+    range.setHorizontalAlignment('center').setVerticalAlignment('middle');
+    if (!context.formattedColumns[column]) {
+      sheet.setColumnWidth(column, 300);
+      context.formattedColumns[column] = true;
+    }
+    sheet.setRowHeight(row, Math.max(220, sheet.getRowHeight(row)));
+    return;
+  }
   (context.images[key] || []).forEach(function(image) { image.remove(); });
   context.images[key] = [];
   const image = sheet.insertImage(blob, column, row);
@@ -118,4 +141,5 @@ function replaceImageAtCell(context, a1, blob, title) {
   sheet.setRowHeight(row, cellHeight);
   image.setAnchorCellXOffset(Math.max(0, Math.round((cellWidth - width) / 2)));
   image.setAnchorCellYOffset(Math.max(0, Math.round((cellHeight - height) / 2)));
+  removePreviousWinColumn();
 }

@@ -240,7 +240,7 @@ function scanLocalCatalog(rootPath, options = {}) {
       const views = allStatic ? [] : items.filter((item) => !item.type && /(?:^|[_\- ])view(?:[_\- .]|$)/i.test(item.name));
       const grouped = [], states = new Map();
       for (const item of items.filter((item) => !views.includes(item))) {
-        const match = item.name.match(/^(.*?)[_\- ](normal|pressed|hover|disable|disabled)\.(png|jpe?g|webp)$/i);
+        const match = item.name.match(/^(.*?)[_\- ](active|normal|pressed|hover|disable|disabled)\.(png|jpe?g|webp)$/i);
         if (allStatic || !match || item.type === "Bitmap Font") { grouped.push(item); continue; }
         const key = `${item.group}\n${match[1]}`.toLowerCase();
         if (!states.has(key)) {
@@ -250,13 +250,14 @@ function scanLocalCatalog(rootPath, options = {}) {
         const group = states.get(key);
         group.previewPaths.push(item.localPath); group.fileNames.push(item.name);
       }
-      const stateOrder = { normal: 0, pressed: 1, hover: 2, disable: 3, disabled: 3 };
+      const stateOrder = { active: 0, normal: 1, pressed: 2, hover: 3, disable: 4, disabled: 4 };
       for (const group of states.values()) {
-        const ordered = group.fileNames.map((name, index) => ({ name, filePath: group.previewPaths[index], state: name.match(/[_\- ](normal|pressed|hover|disable|disabled)\.[^.]+$/i)?.[1].toLowerCase() }));
+        const ordered = group.fileNames.map((name, index) => ({ name, filePath: group.previewPaths[index], state: name.match(/[_\- ](active|normal|pressed|hover|disable|disabled)\.[^.]+$/i)?.[1].toLowerCase() }));
         ordered.sort((a, b) => stateOrder[a.state] - stateOrder[b.state] || a.name.localeCompare(b.name));
         group.fileNames = ordered.map((item) => item.name);
-        group.previewPaths = ordered.map((item) => item.filePath);
-        group.localPath = group.previewPaths[0];
+        group.localPath = ordered[0].filePath;
+        // Only the active/normal state is displayed; filenames still list all states.
+        delete group.previewPaths;
       }
       tabs.push({ title: stripProjectPrefix(category.name), source: "ui", sourceName: category.name, items: grouped, views });
     }

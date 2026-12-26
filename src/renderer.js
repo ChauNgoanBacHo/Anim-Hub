@@ -2,6 +2,7 @@ import "./index.css";
 import { catalogPreviewColumn } from "./shared/catalog-layout.mjs";
 import { mountPageActions } from "./pageActions.js";
 import { gifSlotNumber, defaultGifLayer, gifSlotGroups, unionGifBounds, fitGifSlot } from "./shared/gif-slots.mjs";
+import {createLocalization} from "./localization/view.js";
 import { createFontLab } from "./fontLab.js";
 import mascotIcon from "../assets/icon-mascot-transparent.png";
 import mascotSuccess from "../assets/mascot-success-face.png";
@@ -573,6 +574,7 @@ function workspaceSettings() {
   return `<section class="workspace-settings"><div class="sheet-link-field"><label for="closure-sheet-url">Closure Sheet URL</label><p class="sheet-workflow-hint">Nhập link Sheet mà tài khoản đang đăng nhập có quyền chỉnh sửa.</p><div class="catalog-source-path"><input id="closure-sheet-url" aria-label="Link Google Sheet" data-workspace="sheetUrl" value="${esc(w.sheetUrl)}" placeholder="https://docs.google.com/spreadsheets/d/…/edit" ${w.busy?'disabled':''}><button class="copy-sheet-action sheet-reset-button" data-do="reset-sheet-target" aria-label="Reset Sheet Link" ${w.busy || !w.originalSheetUrl?'disabled':''}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg><span class="sheet-reset-tooltip" role="tooltip">Reset Sheet Link</span></button></div><a class="closure-sheet-link" data-sheet-quick-link href="${/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(w.sheetUrl) ? esc(w.sheetUrl) : '#'}" target="_blank" rel="noopener noreferrer" ${/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(w.sheetUrl) ? '' : 'hidden'}><span data-sheet-name>${esc(w.sheetLastEdit?.name || (w.sheetLastEdit?.loading ? 'Đang tải tên Sheet…' : 'Google Sheet'))}</span><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M21 14v7H3V3h7"/></svg></a><p class="sheet-last-edit" data-sheet-last-edit role="status">${esc(sheetLastEditLabel())}</p><p class="notice error" data-personal-sheet-warning ${w.sheetMode !== 'personal' || w.personalSheetConfigured?'hidden':''}>Bản build chưa cấu hình dịch vụ upload cho Sheet này.</p></div></section>`;
 }
 
+const localization = createLocalization({app,nav:appNav,esc,isActive:()=>state.module === "localization"});
 const fontLab = createFontLab({app,nav:appNav,esc,isActive:()=>state.module === "font"});
 
 function render() {
@@ -583,7 +585,7 @@ function render() {
     return;
   }
   if (state.module === "home") return renderHome();
-  const views = { export:renderExporter, upload:renderUpload, naming:renderNaming, notes:renderAnimationNotes, ownership:renderOwnership, font:fontLab.render };
+  const views = { export:renderExporter, upload:renderUpload, naming:renderNaming, notes:renderAnimationNotes, ownership:renderOwnership, font:fontLab.render, localization:localization.render };
   (views[state.module] || renderCatalog)();
   mountPageActions(app, state.module);
 }
@@ -596,8 +598,9 @@ function renderHome() {
     ["ownership", "04", "Chuyển owner", "Bàn giao Sheet và folder asset cho tài khoản quản lý."],
     ["naming", "05", "Cảnh sát chính tả", "Kiểm tra folder, file và animation name trước handoff."],
     ["font", "06", "Phòng thử font", "Test bitmap font, ký tự tiền tệ, spacing và tràn khung."],
+    ["localization", "07", "Asset Localization", "Nhận diện chữ tiếng Việt, thay text tiếng Anh và export ảnh để test game."],
   ];
-app.innerHTML = `<main class="feature-home"><header><div class="app-logo"><img class="mascot-logo" src="${mascotIcon}" alt="Xóm Nhà Lá"><div><strong>Xóm Nhà Lá</strong><span>Bộ đồ nghề của cả xóm</span></div></div><div class="feature-account">${state.google.signedIn ? `<div><strong>${esc(state.google.user?.name || "Google Workspace")}</strong><span>${esc(state.google.user?.email || "")}</span></div><button data-do="google-sign-out">Sign out</button>` : `<div><strong>Google Workspace</strong><span>${state.google.configured ? "Login để dùng Google Sheets" : "Build chưa có OAuth Client ID"}</span></div><button data-do="google-sign-in" ${!state.google.configured ? "disabled" : ""}>Login</button>`}${appUpdateControl()}</div></header><section class="feature-hero"><small>NHỎ MÀ CÓ VÕ</small><h1>Chuyện gì cũng có tool.</h1></section><section class="feature-columns">${[["Closure", "Tạo tài liệu và hoàn tất bàn giao", features.slice(0, 4)], ["Handoff", "Kiểm tra asset và hướng dẫn implement", features.slice(4)]].map(([group, subtitle, items]) => `<section class="feature-category"><div class="feature-category-title"><h2>${group}</h2><p>${subtitle}</p></div><div class="feature-grid">${items.map(([id, number, title, description]) => `<button data-do="switch-module" data-module="${id}"><span class="feature-number">${number}</span><i class="feature-symbol" aria-hidden="true">${({ catalog: "▦", export: "▶", upload: "↥", naming: "Aa", ownership: "⇄", notes: "≡", font: "₫" })[id]}</i><div><h2>${title}</h2><p>${description}</p></div></button>`).join("")}</div></section>`).join("")}</section><footer class="app-credit"><span>Powered by TiTi</span></footer></main>`;
+app.innerHTML = `<main class="feature-home"><header><div class="app-logo"><img class="mascot-logo" src="${mascotIcon}" alt="Xóm Nhà Lá"><div><strong>Xóm Nhà Lá</strong><span>Bộ đồ nghề của cả xóm</span></div></div><div class="feature-account">${state.google.signedIn ? `<div><strong>${esc(state.google.user?.name || "Google Workspace")}</strong><span>${esc(state.google.user?.email || "")}</span></div><button data-do="google-sign-out">Sign out</button>` : `<div><strong>Google Workspace</strong><span>${state.google.configured ? "Login để dùng Google Sheets" : "Build chưa có OAuth Client ID"}</span></div><button data-do="google-sign-in" ${!state.google.configured ? "disabled" : ""}>Login</button>`}${appUpdateControl()}</div></header><section class="feature-hero"><small>NHỎ MÀ CÓ VÕ</small><h1>Chuyện gì cũng có tool.</h1></section><section class="feature-columns">${[["Closure", "Tạo tài liệu và hoàn tất bàn giao", features.slice(0, 4)], ["Handoff", "Kiểm tra asset và hướng dẫn implement", features.slice(4)]].map(([group, subtitle, items]) => `<section class="feature-category"><div class="feature-category-title"><h2>${group}</h2><p>${subtitle}</p></div><div class="feature-grid">${items.map(([id, number, title, description]) => `<button data-do="switch-module" data-module="${id}"><span class="feature-number">${number}</span><i class="feature-symbol" aria-hidden="true">${({ catalog: "▦", export: "▶", upload: "↥", naming: "Aa", ownership: "⇄", notes: "≡", font: "₫", localization: "文" })[id]}</i><div><h2>${title}</h2><p>${description}</p></div></button>`).join("")}</div></section>`).join("")}</section><footer class="app-credit"><span>Powered by TiTi</span></footer></main>`;
 }
 
 function pageNotice() {

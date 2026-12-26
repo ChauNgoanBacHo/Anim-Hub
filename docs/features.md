@@ -142,3 +142,7 @@ Chuyển owner hiển thị tiến độ ngay tại section đang chạy: giai �
 Category `Cocos` hoặc `*_Cocos` (không phân biệt hoa/thường) tạo tab Cocos với Type Cocos. Mỗi folder asset là một dòng; scanner tìm đệ quy các folder `images`/`*_Images`, gom toàn bộ ảnh bên trong thành một khung Output Images. File Name liệt kê prefab; Description ghi số prefab và tên; bỏ `.meta`, cache và symlink. Cột Demo để trống cho team tự quay và bổ sung. Drive chỉ lấy link folder như các asset khác. Nếu category chứa trực tiếp Images/Prefabs thì dùng một dòng cho project đó.
 
 Ảnh tĩnh trong Output Images được ghi thành giá trị ảnh trong ô (Image in cell), tránh kéo lệch như ảnh nổi. GIF Demo vẫn dùng ảnh nổi để giữ animation. Cần cập nhật bản triển khai Apps Script và upload lại để chuyển các preview cũ.
+
+## Asset Localization (Handoff)
+
+Import PNG/JPG hoặc folder, OCR offline tiếng Việt, sửa vùng chữ thủ công và thay bằng text tiếng Anh; preview trước/sau, export riêng từng ảnh hoặc cả bộ. Xem [hướng dẫn và giới hạn](asset-localization.md).

@@ -36,3 +36,6 @@ temp/
 
 # Never package or commit update signing private keys
 *update-private*.pem
+
+# Generated offline OCR runtime and image worker
+assets/localization/

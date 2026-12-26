@@ -2,13 +2,16 @@ const { FusesPlugin } = require('@electron-forge/plugin-fuses');
 const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 
 module.exports = {
+  hooks: { generateAssets: async () => require('./scripts/prepare-localization.cjs').prepareLocalization() },
   packagerConfig: {
     name: 'XomNhaLa',
     asar: true,
+    // Translation runs in a browser worker; native Node backends are unused.
+    ignore: [/\/node_modules\/(?:onnxruntime-node|onnxruntime-web|sharp|@img|@huggingface)(?:\/|$)/],
     executableName: 'XomNhaLa',
     extendInfo: { CFBundleDisplayName: 'Xóm Nhà Lá' },
     appBundleId: 'io.enotion.xom-nha-la',
-    extraResource: ['assets/updater', 'assets/update-public.pem'],
+    extraResource: ['assets/updater', 'assets/update-public.pem', 'assets/localization'],
     icon: 'assets/icon',
   },
   rebuildConfig: {},

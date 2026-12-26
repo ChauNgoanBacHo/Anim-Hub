@@ -16,7 +16,10 @@
     "update:keygen": "node scripts/create-update-key.mjs",
     "test:updater": "node --test scripts/update-security.test.mjs",
     "update:sign": "node scripts/sign-update.mjs",
-    "test:updater:electron": "node scripts/test-updater-electron.mjs"
+    "test:updater:electron": "node scripts/test-updater-electron.mjs",
+    "localization:prepare": "node scripts/prepare-localization.cjs",
+    "test:localization": "node --test tests/localization.test.mjs",
+    "test:localization:electron": "node scripts/test-localization-electron.cjs"
   },
   "keywords": [],
   "author": {
@@ -37,11 +40,17 @@
   },
   "dependencies": {
     "@electron/asar": "^3.4.1",
+    "@huggingface/transformers": "^3.8.1",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/vie": "^1.0.0",
     "electron-squirrel-startup": "^1.0.1",
     "gifenc": "^1.0.3",
     "gifsicle-wasm-browser": "^1.5.19",
+    "jpeg-js": "^0.4.4",
     "pixi-spine": "^4.0.6",
     "pixi.js": "^7.4.3",
+    "pngjs": "^7.0.0",
+    "tesseract.js": "^7.0.0",
     "yauzl": "^3.4.0"
   }
 }

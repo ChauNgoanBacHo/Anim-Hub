@@ -15,6 +15,8 @@ import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { scanCocosCategory } from "./shared/cocos-catalog.mjs";
 import { parseBitmapFont } from "./shared/bitmap-font.mjs";
+import {TRANSLATION_FILES} from "./localization/translation-model.mjs";
+import {registerLocalization,localizationResourcePath,translationCachePath} from "./localization/main.js";
 import { registerAppUpdater } from "./appUpdater.js";
 import started from "electron-squirrel-startup";
 import { registerGoogleWorkspaceHandlers, scanDriveCatalog, attachDriveFolderLinks } from "./googleWorkspace.js";
@@ -34,6 +36,20 @@ async function startAssetServer() {
     try {
       const url = new URL(request.url, "http://127.0.0.1");
       if (!url.pathname.startsWith(`/${assetToken}/`)) { response.writeHead(403).end(); return; }
+      const modelPrefix=`/${assetToken}/localization-ocr/models/vi-en/`;
+      if(url.pathname.startsWith(modelPrefix)) {
+        const name=url.pathname.slice(modelPrefix.length);
+        if(!TRANSLATION_FILES.includes(name)){response.writeHead(404).end();return;}
+        const bytes=await fs.promises.readFile(path.join(translationCachePath(),name));
+        response.writeHead(200,{'Content-Type':name.endsWith('.json')?'application/json':'application/octet-stream'});response.end(bytes);return;
+      }
+      const runtimePrefix=`/${assetToken}/localization-ocr/`;
+      if(url.pathname.startsWith(runtimePrefix)) {
+        const name=url.pathname.slice(runtimePrefix.length);
+        if(!/^(?:worker\.min\.js|ort-wasm-simd-threaded(?:\.jsep)?\.(?:mjs|wasm)|tesseract-core(?:-(?:relaxedsimd|simd))?(?:-lstm)?\.wasm(?:\.js)?|(?:vie|eng)\.traineddata\.gz)$/.test(name)){response.writeHead(403).end();return;}
+        const bytes=await fs.promises.readFile(path.join(localizationResourcePath(),'ocr',name));
+        response.writeHead(200,{'Content-Type':(/\.m?js$/.test(name))?'application/javascript':name.endsWith('.wasm')?'application/wasm':'application/octet-stream'});response.end(bytes);return;
+      }
       let filePath = decodeURIComponent(url.pathname.slice(assetToken.length + 1));
       if (/^\/[A-Za-z]:\//.test(filePath)) filePath = filePath.slice(1);
       if (![".json", ".atlas", ".txt", ".png", ".jpg", ".jpeg", ".webp"].includes(path.extname(filePath).toLowerCase())) { response.writeHead(403).end(); return; }
@@ -557,6 +573,7 @@ async function validateScanFolder(folder, mode) {
 }
 
 function registerIpcHandlers() {
+  registerLocalization(()=>assetBaseUrl+"/localization-ocr");
   registerAppUpdater();
   let bitmapFontCandidates = new Set();
   ipcMain.handle("select-bitmap-font-folder", async () => {

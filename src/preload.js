@@ -1,6 +1,21 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('spinePreview', {
+  localizationPrepareTranslation: () => ipcRenderer.invoke('localization-translation-prepare'),
+  localizationCancelTranslation: () => ipcRenderer.invoke('localization-translation-cancel'),
+  onLocalizationModelProgress: (callback) => {
+    const listener = (_event, progress) => callback(progress);
+    ipcRenderer.on('localization-model-progress', listener);
+    return () => ipcRenderer.removeListener('localization-model-progress', listener);
+  },
+  localizationImport: (mode) => ipcRenderer.invoke('localization-import', mode),
+  localizationLoad: (id) => ipcRenderer.invoke('localization-load', id),
+  localizationRuntime: () => ipcRenderer.invoke('localization-runtime'),
+  localizationOutput: (defaultPath) => ipcRenderer.invoke('localization-output', defaultPath),
+  localizationExportBegin: (payload) => ipcRenderer.invoke('localization-export-begin', payload),
+  localizationExportAsset: (payload) => ipcRenderer.invoke('localization-export-asset', payload),
+  localizationExportCancel: (id) => ipcRenderer.invoke('localization-export-cancel', id),
+  localizationExportEnd: (id) => ipcRenderer.invoke('localization-export-end', id),
   selectBitmapFontFolder: () => ipcRenderer.invoke('select-bitmap-font-folder'),
   loadBitmapFont: (filePath) => ipcRenderer.invoke('load-bitmap-font', filePath),
   appUpdateState: () => ipcRenderer.invoke('app-update-state'),

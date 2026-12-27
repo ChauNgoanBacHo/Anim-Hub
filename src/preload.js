@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('spinePreview', {
   selectBitmapFontFolder: () => ipcRenderer.invoke('select-bitmap-font-folder'),
   loadBitmapFont: (filePath) => ipcRenderer.invoke('load-bitmap-font', filePath),
   appUpdateState: () => ipcRenderer.invoke('app-update-state'),
+  openManualUpdate: () => ipcRenderer.invoke('open-manual-update'),
   installAppUpdate: () => ipcRenderer.invoke('install-app-update'),
   onAppUpdateState: (callback) => {
     const listener = (_event, value) => callback(value);

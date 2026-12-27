@@ -437,7 +437,7 @@ async function encodeWithinSize({
 let updateState = {status:"idle",available:false};
 window.spinePreview.onAppUpdateState?.((value) => {
   updateState = value;
-  app.querySelectorAll('[data-do="check-app-update"]').forEach((button) => { button.textContent = value.available ? "Có bản cập nhật" : "Cập nhật"; });
+  app.querySelectorAll('[data-do="check-app-update"]').forEach((button) => { button.textContent = value.manualUpdate ? (value.available ? "Có bản portable mới" : "Tải portable") : value.available ? "Có bản cập nhật" : "Cập nhật"; });
   app.querySelectorAll("[data-app-version]").forEach((label) => { label.textContent = value.current ? `v${value.current}` : ""; });
 });
 async function showAppUpdates() {
@@ -446,6 +446,15 @@ async function showAppUpdates() {
   const busyStatuses = ["checking","downloading","installing"];
   function paint(value) {
     if (!dialog.open) return;
+    if(value.manualUpdate){
+      const checking=value.status==='checking';
+      const version=value.latest?(value.available?`Có bản mới ${value.latest}.`:`Bản mới nhất trên GitHub: ${value.latest}.`):'';
+      dialog.innerHTML=`<h2>Tải bản portable Windows</h2><small>Phiên bản đang dùng: ${esc(value.current||'')}</small><p role="status">${esc(checking?'Đang tìm link portable mới nhất…':version)}</p><p>${esc(value.manualMessage||'Windows cập nhật thủ công. Hãy tải bản portable mới và giải nén vào folder riêng.')}</p><p>${value.manualDownloadSource==='github'?'Tải portable từ GitHub bằng trình duyệt.':'Lên folder Google Drive bên dưới để tải bản portable mới nhất về máy.'}</p><a href="${esc(value.manualDownloadUrl)}" data-manual-link>${esc(value.manualDownloadSource==='github'?'Download portable ↗':'Mở folder Drive để download ↗')}</a>${value.error?`<p class="update-error" role="alert">${esc(value.error)}</p>`:''}<div class="module-actions"><button class="copy-sheet-action" data-close>Đóng</button><button data-check ${checking?'disabled':''}>Kiểm tra lại</button><button class="primary-action" data-manual-link>${value.manualDownloadSource==='github'?'Tải portable mới nhất':'Mở Drive để download'}</button></div>`;
+      dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+      dialog.querySelector('[data-check]').onclick=()=>window.spinePreview.checkAppUpdate().catch(showError);
+      dialog.querySelectorAll('[data-manual-link]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();window.spinePreview.openManualUpdate().catch(showError);}));
+      return;
+    }
     const messages = {
       idle:"Kiểm tra bản mới trên GitHub Releases.",
       checking:"Đang kiểm tra bản mới và chữ ký release…",
@@ -474,12 +483,12 @@ async function showAppUpdates() {
   document.body.append(dialog); dialog.showModal();
   try {
     updateState = await window.spinePreview.appUpdateState(); paint(updateState);
-    if (["idle","current","error"].includes(updateState.status)) await window.spinePreview.checkAppUpdate();
+    if (updateState.manualUpdate || ["idle","current","error"].includes(updateState.status)) await window.spinePreview.checkAppUpdate();
   } catch(error) {showError(error);}
 }
 
 function appUpdateControl() {
-  return `<div class="app-update-control"><span class="app-version" data-app-version>${updateState.current ? `v${esc(updateState.current)}` : ""}</span><button data-do="check-app-update">${updateState.available ? "Có bản cập nhật" : "Cập nhật"}</button></div>`;
+  return `<div class="app-update-control"><span class="app-version" data-app-version>${updateState.current ? `v${esc(updateState.current)}` : ""}</span><button data-do="check-app-update">${updateState.manualUpdate ? (updateState.available ? "Có bản portable mới" : "Tải portable") : updateState.available ? "Có bản cập nhật" : "Cập nhật"}</button></div>`;
 }
 
 function appNav() {

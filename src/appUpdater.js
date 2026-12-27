@@ -1,4 +1,4 @@
-import {app,BrowserWindow,ipcMain} from 'electron';
+import {app,BrowserWindow,ipcMain,shell} from 'electron';
 import fs from 'original-fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -6,6 +6,7 @@ import {spawn,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {pipeline} from 'node:stream/promises';
 import {Readable,Transform} from 'node:stream';
+import {windowsManualUpdate,WINDOWS_DOWNLOAD_FOLDER} from './shared/windows-update.mjs';
 import {readUpdatePackage} from './shared/update-package.mjs';
 import {UPDATE_APP_ID,UPDATE_REPO,PRODUCT_NAME,EXECUTABLE_NAME,BUNDLE_NAME,manifestName,verifyManifest,verifyArchive,newerVersion} from './shared/update-security.mjs';
 import {extractUpdateZip} from './shared/update-zip.mjs';
@@ -47,6 +48,13 @@ function verifyRelease() {
   return verifyManifest(releaseData.envelope,publicKey(),{version:releaseData.version,platform:process.platform,arch:process.arch});
 }
 async function check() {
+  if(process.platform==='win32'){
+    if(busy)return state;
+    busy=true;publish({status:'checking',error:''});
+    try {return publish(windowsManualUpdate(await limitedJson(API),app.getVersion()));}
+    catch {return publish(windowsManualUpdate(null,app.getVersion()));}
+    finally {busy=false;}
+  }
   if (busy || ['ready','installing'].includes(state.status)) return state;
   busy = true; releaseData = null; publish({status:'checking',error:'',progress:0,available:false});
   try {
@@ -69,6 +77,7 @@ async function check() {
   finally { busy = false; }
 }
 async function download() {
+  if(process.platform==='win32')return publish({status:'manual',manualUpdate:true,error:''});
   if (busy) return state;
   busy = true; publish({status:'downloading',error:'',progress:0});
   try {
@@ -132,6 +141,7 @@ async function validatePrepared(prepared,manifest) {
   if (pkg.name !== 'xom-nha-la' || pkg.productName !== PRODUCT_NAME || pkg.version !== manifest.version) throw new Error('Package trong app không khớp bản cập nhật.');
 }
 async function install() {
+  if(process.platform==='win32')return publish({status:'manual',manualUpdate:true,error:''});
   if (busy || state.status !== 'ready') return state;
   busy = true; publish({status:'installing',error:''});
   try {
@@ -186,7 +196,8 @@ async function install() {
 }
 export function registerAppUpdater() {
   state.current = app.getVersion();
-  try {
+  if(process.platform==='win32')state={...state,...windowsManualUpdate(null,app.getVersion())};
+  if(process.platform!=='win32')try {
     const receiptPath = path.join(app.getPath('userData'),'update-pending.json');
     const receipt = JSON.parse(fs.readFileSync(receiptPath,'utf8'));
     if (receipt.version === app.getVersion()) {
@@ -214,5 +225,11 @@ export function registerAppUpdater() {
   ipcMain.handle('check-app-update',check);
   ipcMain.handle('download-app-update',download);
   ipcMain.handle('install-app-update',install);
-  if (app.isPackaged && state.status!=='installed') setTimeout(()=>check(),8000).unref();
+  ipcMain.handle('open-manual-update',async()=>{
+    if(process.platform!=='win32')return;
+    const url=state.manualDownloadUrl||WINDOWS_DOWNLOAD_FOLDER;
+    if(url!==WINDOWS_DOWNLOAD_FOLDER&&!url.startsWith(assetPrefix))throw new Error('Link tải không hợp lệ.');
+    await shell.openExternal(url);return {ok:true};
+  });
+  if (process.platform!=='win32' && app.isPackaged && state.status!=='installed') setTimeout(()=>check(),8000).unref();
 }
